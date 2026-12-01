@@ -90,6 +90,8 @@ h2{font:23px/1.1 var(--px);margin:38px 0 6px;letter-spacing:.03em}
 .empty{color:var(--dim);border:1px dashed var(--line);border-radius:13px;padding:16px;text-align:center;font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 .row>*{flex:1 1 190px}
+.filebtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center}
+.filebtn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 textarea{width:100%;font:14px/1.4 ui-monospace,Menlo,monospace;background:#000;color:var(--ink);border:1px solid var(--line);
   border-radius:10px;padding:10px;margin:6px 0 8px}
 details{border-top:1px solid var(--line);margin-top:12px;padding:4px 0}
@@ -149,8 +151,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     <p id="libwarn" class="warnline" hidden></p>
     <ul id="lib" class="lib-list"></ul>
     <div class="row">
-      <label class="btn" for="file">Importer un fichier…</label>
-      <input type="file" id="file" class="vh" accept=".json,application/json,text/plain">
+      <span class="btn filebtn">Importer un fichier…<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Importer un fichier"></span>
       <button id="exportall">Tout exporter (1 fichier)</button>
     </div>
     <details>
@@ -176,7 +177,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       <pre id="log"></pre>
     </details>
   </section>
-  <p class="foot">FM-1 ⇄ iPhone 1.0.1 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
+  <p class="foot">FM-1 ⇄ iPhone 1.0.2 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
 </main>
 
 <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
