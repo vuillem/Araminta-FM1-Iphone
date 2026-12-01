@@ -164,7 +164,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   <section aria-labelledby="t-help">
     <h2 id="t-help">Mode d’emploi</h2>
     <ol class="steps">
-      <li>Ouvre cette page dans <b>MIDIWeb Browser</b> (app gratuite). Safari et l’app Claude n’ont pas le MIDI.</li>
+      <li>Ouvre cette page dans <b>MIDIWeb Browser</b> (app gratuite de 5of12, à ne pas confondre avec l’ancienne « Web MIDI Browser »). Safari et l’app Claude n’ont pas le MIDI.</li>
       <li>Branche le FM-1 : câble USB-C vers USB-C (iPhone 15 et suivants) ou adaptateur Lightning vers USB pour appareil photo.</li>
       <li>Touche « Connecter le FM-1 » et autorise le MIDI avec SysEx.</li>
       <li>« Lire le FM-1 », puis « Garder » ou « Tout garder + fichier ». Pour renvoyer un projet : « Envoyer… » dans la bibliothèque.</li>
@@ -177,7 +177,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       <pre id="log"></pre>
     </details>
   </section>
-  <p class="foot">FM-1 ⇄ iPhone 1.0.4 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
+  <p class="foot">FM-1 ⇄ iPhone 1.0.5 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
 </main>
 
 <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
@@ -826,7 +826,19 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   'use strict';
   const AP = window.AP, SIM = window.APSim;
   const $ = (id) => document.getElementById(id);
-  const VERSION = '1.0.4';
+  const VERSION = '1.0.5';
+  /* liste de ports, quelle que soit la forme de l'API : Map (spécification actuelle), tableau,
+     ou fonction (anciennes versions de l'API, comme dans l'app « Web MIDI Browser » de 2016) */
+  function portList(acc, key) {
+    let x = acc && acc[key];
+    try { if (typeof x === 'function') x = x.call(acc); } catch (e) { log(`${key}() a échoué : ${e && e.message || e}`); return []; }
+    if (!x) return [];
+    if (Array.isArray(x)) return x.slice();
+    if (typeof x.values === 'function') { try { return [...x.values()]; } catch (e) { /* forme suivante */ } }
+    if (typeof x.forEach === 'function') { const a = []; x.forEach((v) => a.push(v)); return a; }
+    if (typeof x.length === 'number') return Array.from(x);
+    return Object.values(x).filter((v) => v && typeof v === 'object');
+  }
   const IDS_SHOWN = [0, 2, 3, 4, 5];
   const label = (id) => (id === 0 ? 'la musique en cours' : 'le projet ' + AP.SLOT_LABEL[id]);
   const short = (id) => (id === 0 ? 'en cours' : AP.SLOT_LABEL[id]);
@@ -987,7 +999,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         let seen = '';
         try {                                          /* diagnostic : le navigateur voit-il au moins des ports ? */
           const plain = await ask();
-          seen = [...plain.inputs.values()].map((x) => x.name).join(', ');
+          seen = portList(plain, 'inputs').map((x) => x.name).join(', ');
           log('accès MIDI sans SysEx : ok, entrées : ' + (seen || 'aucune'));
         } catch (e2) { log('accès MIDI sans SysEx : échec (' + (e2 && e2.message || e2) + ')'); }
         say((e && e.code === 'timeout'
@@ -996,7 +1008,8 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
           + (seen ? ` (ports vus sans SysEx : ${seen})` : ''), 'err');
         return;
       }
-      log('accès MIDI obtenu, sysexEnabled = ' + access.sysexEnabled);
+      log('accès MIDI obtenu, sysexEnabled = ' + access.sysexEnabled + ', inputs : ' + (typeof access.inputs) +
+        (access.inputs && access.inputs.constructor ? ' ' + access.inputs.constructor.name : ''));
       if (access.sysexEnabled === false) {
         say('Le SysEx n’est pas autorisé pour cette page : sans lui, aucun transfert n’est possible. Autorise-le dans les réglages du navigateur.', 'err');
       }
@@ -1006,7 +1019,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     await attach(true);
   }
   async function attach(first) {
-    const ins = [...state.access.inputs.values()], outs = [...state.access.outputs.values()];
+    const ins = portList(state.access, 'inputs'), outs = portList(state.access, 'outputs');
     const desc = (p) => `« ${p.name} » (${p.manufacturer || '?'}, ${p.state || '?'})`;
     log(`entrées : ${ins.map(desc).join(', ') || 'aucune'} — sorties : ${outs.map(desc).join(', ') || 'aucune'}`);
     const i = ins.find((p) => PORT_RE.test(p.name || '')), o = outs.find((p) => PORT_RE.test(p.name || ''));
@@ -1031,7 +1044,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     const si = h('select', { id: 'pin' }, ins.map((p) => h('option', { value: p.id, text: p.name || p.id })));
     const so = h('select', { id: 'pout' }, outs.map((p) => h('option', { value: p.id, text: p.name || p.id })));
     box.replaceChildren(h('label', {}, 'Entrée ', si), h('label', {}, 'Sortie ', so),
-      h('button', { onclick: () => useLink(state.access.inputs.get(si.value), state.access.outputs.get(so.value)), text: 'Utiliser ces ports' }));
+      h('button', { onclick: () => useLink(ins.find((p) => String(p.id) === si.value), outs.find((p) => String(p.id) === so.value)), text: 'Utiliser ces ports' }));
     box.hidden = false;
   }
   async function useLink(i, o) {
@@ -1278,7 +1291,15 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   function renderAll() { renderStatus(); renderSlots(); renderButtons(); renderLib(); }
 
   /* ---------- branchements ---------- */
-  $('connect').addEventListener('click', () => connect(false));
+  const safe = (fn) => async (...a) => {
+    try { await fn(...a); } catch (e) {
+      log(`erreur inattendue : ${e && e.message || e}${e && e.stack ? ' | ' + String(e.stack).split('\n').slice(0, 3).join(' | ') : ''}`);
+      say('Erreur inattendue : ' + (e && e.message || e) + '. Copie le journal (Diagnostic) et envoie-le.', 'err');
+    }
+  };
+  window.addEventListener('error', (e) => log('erreur JS : ' + (e.message || e)));
+  window.addEventListener('unhandledrejection', (e) => log('promesse rejetée : ' + (e.reason && e.reason.message || e.reason)));
+  $('connect').addEventListener('click', safe(() => connect(false)));
   $('read').addEventListener('click', readDevice);
   $('keepall').addEventListener('click', keepAll);
   $('disc').addEventListener('click', () => disconnect(false));
@@ -1303,6 +1324,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 
   renderAll();
   if (!navigator.requestMIDIAccess) noMidi();
+  else if (/WebMIDIBrowser/.test(navigator.userAgent)) say('Tu es dans l’ancienne app « Web MIDI Browser » (2016). Elle peut fonctionner, mais l’app recommandée est « MIDIWeb Browser » (5of12), qui gère mieux le SysEx du FM-1.', 'warn');
   else say('Branche le FM-1 puis touche « Connecter le FM-1 ».');
   log(`page prête, version ${VERSION} — ${navigator.userAgent}`);
   if (/[?&#]demo\b/.test(location.search + location.hash)) connect(true);
