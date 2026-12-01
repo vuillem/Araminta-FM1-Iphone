@@ -177,7 +177,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       <pre id="log"></pre>
     </details>
   </section>
-  <p class="foot">FM-1 ⇄ iPhone 1.0.3 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
+  <p class="foot">FM-1 ⇄ iPhone 1.0.4 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
 </main>
 
 <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
@@ -826,6 +826,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   'use strict';
   const AP = window.AP, SIM = window.APSim;
   const $ = (id) => document.getElementById(id);
+  const VERSION = '1.0.4';
   const IDS_SHOWN = [0, 2, 3, 4, 5];
   const label = (id) => (id === 0 ? 'la musique en cours' : 'le projet ' + AP.SLOT_LABEL[id]);
   const short = (id) => (id === 0 ? 'en cours' : AP.SLOT_LABEL[id]);
@@ -976,12 +977,26 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       log('mode démo : FM-1 simulé');
     } else {
       if (!navigator.requestMIDIAccess) { renderAll(); noMidi(); return; }
-      try { access = await navigator.requestMIDIAccess({ sysex: true }); }
+      say('Demande d’accès au MIDI…');
+      log('requestMIDIAccess({ sysex: true })');
+      const ask = (opts) => Promise.race([navigator.requestMIDIAccess(opts),
+        new Promise((_, rej) => setTimeout(() => rej(new AP.PocketError('timeout', 'pas de réponse')), 10000))]);
+      try { access = await ask({ sysex: true }); }
       catch (e) {
-        log('accès MIDI refusé : ' + (e && e.message || e));
-        say('Accès MIDI refusé. Autorise le MIDI et le SysEx pour cette page, puis touche à nouveau « Connecter ».', 'err');
+        log('accès MIDI avec SysEx : échec (' + (e && (e.name || e.code)) + ' ' + (e && e.message || e) + ')');
+        let seen = '';
+        try {                                          /* diagnostic : le navigateur voit-il au moins des ports ? */
+          const plain = await ask();
+          seen = [...plain.inputs.values()].map((x) => x.name).join(', ');
+          log('accès MIDI sans SysEx : ok, entrées : ' + (seen || 'aucune'));
+        } catch (e2) { log('accès MIDI sans SysEx : échec (' + (e2 && e2.message || e2) + ')'); }
+        say((e && e.code === 'timeout'
+          ? 'Le navigateur ne répond pas à la demande d’accès MIDI avec SysEx. Vérifie dans les réglages de MIDIWeb que ce site a le droit d’utiliser le MIDI et le SysEx, puis recharge la page.'
+          : 'Accès MIDI avec SysEx refusé. Autorise-le pour ce site dans les réglages de MIDIWeb, puis recharge la page.')
+          + (seen ? ` (ports vus sans SysEx : ${seen})` : ''), 'err');
         return;
       }
+      log('accès MIDI obtenu, sysexEnabled = ' + access.sysexEnabled);
       if (access.sysexEnabled === false) {
         say('Le SysEx n’est pas autorisé pour cette page : sans lui, aucun transfert n’est possible. Autorise-le dans les réglages du navigateur.', 'err');
       }
@@ -992,7 +1007,8 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   async function attach(first) {
     const ins = [...state.access.inputs.values()], outs = [...state.access.outputs.values()];
-    log(`entrées : ${ins.map((p) => p.name).join(', ') || 'aucune'} — sorties : ${outs.map((p) => p.name).join(', ') || 'aucune'}`);
+    const desc = (p) => `« ${p.name} » (${p.manufacturer || '?'}, ${p.state || '?'})`;
+    log(`entrées : ${ins.map(desc).join(', ') || 'aucune'} — sorties : ${outs.map(desc).join(', ') || 'aucune'}`);
     const i = ins.find((p) => PORT_RE.test(p.name || '')), o = outs.find((p) => PORT_RE.test(p.name || ''));
     if (i && o) {
       $('ports').hidden = true;
@@ -1288,7 +1304,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   renderAll();
   if (!navigator.requestMIDIAccess) noMidi();
   else say('Branche le FM-1 puis touche « Connecter le FM-1 ».');
-  log(`page prête — ${navigator.userAgent}`);
+  log(`page prête, version ${VERSION} — ${navigator.userAgent}`);
   if (/[?&#]demo\b/.test(location.search + location.hash)) connect(true);
 })();
 </script>
