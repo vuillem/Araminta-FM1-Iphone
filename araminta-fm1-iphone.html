@@ -177,7 +177,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       <pre id="log"></pre>
     </details>
   </section>
-  <p class="foot">FM-1 ⇄ iPhone 1.0.5 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
+  <p class="foot">FM-1 ⇄ iPhone 1.0.6 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
 </main>
 
 <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
@@ -194,7 +194,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 
   const HDR = [0xF0, 0x7D, 0x46, 0x4C];            // F0, ID non commercial 7D, "FL"
   const CMD = { INFO: 1, PING: 25, LIST: 65, GET: 66, PUT: 67 };
-  const CHUNK = 256;                                // octets décodés par morceau (maximum du protocole)
+  const CHUNK = 128;                                // octets par morceau : réponse < 192 octets, la file USB du FM-1 (64 paquets)
   const MAX_OBJ = 16384;                            // borne de sécurité (un projet FUN21 fait 4864 octets)
   const PROJECT_IDS = [0, 2, 3, 4, 5];              // 0 = musique en cours, 2..5 = projets A..D
   const SLOT_LABEL = { 0: 'En cours', 2: 'A', 3: 'B', 4: 'C', 5: 'D' };
@@ -439,6 +439,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     }
     /* accepte des messages complets ou des fragments ; ignore les octets temps réel (F8..FF) */
     feed(data) {
+      this.rxCount = (this.rxCount || 0) + data.length;
       for (let i = 0; i < data.length; i++) {
         const b = data[i];
         if (b >= 0xF8) continue;
@@ -464,8 +465,10 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     once(cmd, args, timeout, match) {
       return new Promise((resolve, reject) => {
         if (this.closed) { reject(new PocketError('closed', 'Connexion fermée')); return; }
+        this.rxCount = 0;
         const timer = setTimeout(() => {
           if (this.pending && this.pending.timer === timer) this.pending = null;
+          this.log(`délai dépassé (cmd ${cmd}) : ${this.rxCount} octets reçus, trame en cours ${this.buf ? this.buf.length + ' o' : 'aucune'}`);
           reject(new PocketError('timeout', 'Pas de réponse du FM-1'));
         }, timeout);
         this.pending = { cmd, match, resolve, reject, timer };
@@ -532,8 +535,8 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     return parseInfo(a);
   }
   /* BACKUP_LIST : arrête la lecture et fige la « musique en cours » ; renvoie { id: {size, crc} } */
-  async function list(link) {
-    const a = await link.request(CMD.LIST, [], { timeout: 4000, retries: 1, match: (x) => x[0] === 1 });
+  async function list(link, { timeout = 4000, retries = 1 } = {}) {
+    const a = await link.request(CMD.LIST, [], { timeout, retries, match: (x) => x[0] === 1 });
     if (a.length < 3) fail('reply', 'Réponse de liste incomplète');
     if (a[1]) throw rcError(a[1]);
     const n = a[2];
@@ -567,8 +570,35 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       bytes.set(part, off);
       onProgress(off + n, size);
     }
-    if (crc32(bytes) !== crc) fail('changed', 'Le FM-1 a changé pendant la lecture : arrête la lecture et recommence.');
+    if (crc == null) {
+      const d = describeProject(bytes);
+      if ((d.known || d.fun) && !d.sound) fail('changed', 'Lecture incomplète ou FM-1 modifié pendant la lecture : recommence.');
+    } else if (crc32(bytes) !== crc) fail('changed', 'Le FM-1 a changé pendant la lecture : arrête la lecture et recommence.');
     return bytes;
+  }
+  /* taille d'un projet sans la liste : on lit son en-tête (8 octets), dont le mot 1 est sa propre taille */
+  async function probe(link, id) {
+    const want = u32(0);
+    const a = await link.request(CMD.GET, [id, ...want, 8, 0], {
+      timeout: 1500, retries: 2, match: (x) => x[0] === id && x.length >= 7 && want.every((v, j) => x[2 + j] === v) });
+    if (a[1] === 1) return { size: 0, crc: null };                 /* emplacement vide (ou plus court que 8 octets) */
+    if (a[1]) throw rcError(a[1]);
+    const h = unpack7(a, 9);
+    if (h.length !== 8) fail('reply', 'Réponse de lecture inattendue');
+    const size = le32(h, 4);
+    if (size < 16 || size > MAX_OBJ) fail('reply', `Taille de projet illisible (emplacement ${SLOT_LABEL[id]})`);
+    return { size, crc: null };
+  }
+  /* la liste ; si sa réponse (la plus longue du protocole) n'arrive pas entière, le FM-1 a quand même
+     arrêté la lecture et figé son instantané : on sonde alors chaque projet */
+  async function manifest(link, log = () => {}) {
+    try { return { m: await list(link, { timeout: 3000, retries: 0 }), full: true }; } catch (e) {
+      if (e.code !== 'timeout') throw e;
+    }
+    log('liste incomplète : lecture des en-têtes un par un');
+    const m = {};
+    for (const id of PROJECT_IDS) m[id] = await probe(link, id);
+    return { m, full: false };
   }
   /* écrit un objet (début, morceaux, validation) ; rien n'est écrit en flash avant la validation */
   async function writeObject(link, id, bytes, onProgress = () => {}) {
@@ -597,7 +627,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     PocketError, crc32, fnv1a, u32, r32, pack7, unpack7, toB64, fromB64, B64_RE,
     recordView, projectName, describeProject, checkSendable, inspectProject, makeProjectFile, readProjectObject,
     parseAnyFile, makeBundle, MAX_OBJ,
-    Link, parseInfo, info, list, readObject, writeObject, rcError, RC_TEXT,
+    Link, parseInfo, info, list, probe, manifest, readObject, writeObject, rcError, RC_TEXT,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
@@ -666,6 +696,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       this.dropReplies = 0;                           // nombre de réponses à « perdre » (tests)
       this.lateReplies = 0;                           // nombre de réponses à retarder (tests)
       this.lateMs = o.lateMs || 2500;
+      this.maxReply = o.maxReply || 0;                // tronque les réponses plus longues (file USB pleine)
       this.deliver = () => {};
       this.rx = null; this.busy = false;
       this.stats = { frames: 0, dropped: 0, puts: 0, writes: 0 };
@@ -701,6 +732,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     send(cmd, args) {
       if (this.dropReplies > 0) { this.dropReplies--; return; }
       let bytes = [0xF0, 0x7D, 0x46, 0x4C, cmd, ...args, 0xF7];
+      if (this.maxReply && bytes.length > this.maxReply) bytes = bytes.slice(0, this.maxReply);
       const late = this.lateReplies > 0 ? (this.lateReplies--, this.lateMs) : 0;
       if (this.noise) {
         const out = [];
@@ -826,7 +858,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   'use strict';
   const AP = window.AP, SIM = window.APSim;
   const $ = (id) => document.getElementById(id);
-  const VERSION = '1.0.5';
+  const VERSION = '1.0.6';
   /* liste de ports, quelle que soit la forme de l'API : Map (spécification actuelle), tableau,
      ou fonction (anciennes versions de l'API, comme dans l'app « Web MIDI Browser » de 2016) */
   function portList(acc, key) {
@@ -1096,11 +1128,8 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   const readDevice = () => op(() => scan(true));
   async function scan(retry) {
-    let m;
-    try { m = await AP.list(state.link); } catch (e) {
-      if (e.code === 'timeout' && state.info) throw new AP.PocketError('nobackup', 'Le FM-1 répond, mais pas à la commande de sauvegarde : mets Araminta à jour.');
-      throw e;
-    }
+    const { m, full } = await AP.manifest(state.link, log);
+    log(full ? 'liste reçue' : 'liste reconstituée par sondage');
     const total = IDS_SHOWN.reduce((n, id) => n + m[id].size, 0);
     let done = 0;
     const objs = {};
@@ -1156,7 +1185,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       const d = AP.inspectProject(AP.fromB64(entry.data));
       const nm = entry.name || 'sans nom';
       showProgress('Préparation', 0, 1);
-      let m = await AP.list(state.link);
+      let m = (await AP.manifest(state.link, log)).m;
       let safety = '';
       if (m[destId].size) {
         const cur = await AP.readObject(state.link, destId, m[destId].size, m[destId].crc, (x, n) => showProgress(`Copie de sécurité : ${short(destId)}`, x, n));
@@ -1170,7 +1199,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         try { await AP.writeObject(state.link, destId, d.record, (x, n) => showProgress(`Envoi vers ${short(destId)}`, x, n)); break; }
         catch (e) { if (attempt < 2 && (e.code === 'timeout' || e.code === 'rc5')) { log('envoi repris depuis le début'); continue; } throw e; }
       }
-      m = await AP.list(state.link);
+      m = (await AP.manifest(state.link, log)).m;
       if (!m[destId].size) throw new AP.PocketError('verify', `Après l’envoi, ${label(destId)} paraît vide : vérifie sur le FM-1.`);
       const back = await AP.readObject(state.link, destId, m[destId].size, m[destId].crc, (x, n) => showProgress('Vérification', x, n));
       const bd = AP.describeProject(back);
