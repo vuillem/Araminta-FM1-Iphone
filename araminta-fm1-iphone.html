@@ -155,9 +155,9 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       <button id="exportall">Tout exporter (1 fichier)</button>
     </div>
     <details>
-      <summary>Coller le texte d’un fichier</summary>
+      <summary>Coller un projet (depuis Safari ou un autre appareil)</summary>
       <textarea id="paste" rows="5" placeholder='{"format":"felucca-project", …}' aria-label="Texte d’un fichier projet"></textarea>
-      <button id="pastego">Ajouter à la bibliothèque</button>
+      <div class="row"><button id="clipgo">Coller le presse-papiers</button><button id="pastego">Ajouter le texte</button></div>
     </details>
   </section>
 
@@ -177,7 +177,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       <pre id="log"></pre>
     </details>
   </section>
-  <p class="foot">FM-1 ⇄ iPhone 1.0.2 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
+  <p class="foot">FM-1 ⇄ iPhone 1.0.3 — outil indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1. Protocole décrit dans le dépôt Wulgaren/Araminta (web/EDITOR_PROTOCOL.md).</p>
 </main>
 
 <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-t">
@@ -908,7 +908,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   /* ---------- fichiers : partage iOS, téléchargement, ou texte à copier ---------- */
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   async function copyText(text, what) {
-    try { await navigator.clipboard.writeText(text); say(`${what} copié. Colle-le dans Notes ou Fichiers.`, 'ok'); }
+    try { await navigator.clipboard.writeText(text); say(`${what} est copié dans le presse-papiers.`, 'ok'); }
     catch (e) { showText(text); }
   }
   function showText(text) {
@@ -1255,6 +1255,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         h('div', { class: 'it-act' },
           h('button', { text: 'Envoyer…', disabled: state.busy, onclick: () => askSend(e) }),
           h('button', { text: 'Fichier', disabled: state.busy, onclick: () => saveFile(fileName(e), entryFile(e), [e]) }),
+          h('button', { text: 'Copier', onclick: () => copyText(JSON.stringify(entryFile(e)), `« ${e.name || 'Sans nom'} »`) }),
           del));
     }));
   }
@@ -1272,6 +1273,12 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     if (!f) return;
     if (f.size > 4 * 1024 * 1024) { say('Fichier trop gros pour être un projet ou un lot.', 'err'); return; }
     try { importText(await f.text(), `« ${f.name} »`); } catch (e) { say('Lecture du fichier impossible.', 'err'); }
+  });
+  $('clipgo').addEventListener('click', async () => {
+    try {
+      const t = (await navigator.clipboard.readText()).trim();
+      if (t) importText(t, 'Presse-papiers'); else say('Le presse-papiers est vide.', 'warn');
+    } catch (e) { say('Lecture du presse-papiers refusée : appuie longuement dans la zone de texte, puis « Coller ».', 'warn'); }
   });
   $('pastego').addEventListener('click', () => { const t = $('paste').value.trim(); if (t) { importText(t, 'Texte collé'); $('paste').value = ''; } });
   $('copylog').addEventListener('click', () => copyText(lines.join('\n') || '(journal vide)', 'Le journal'));
