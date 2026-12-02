@@ -47,7 +47,11 @@ select,input[type=number]{font-size:16px;min-height:44px;width:100%;background:#
 .pair{display:flex;gap:6px}.pair select{flex:1;min-width:0}
 .sl b{font:20px/1 var(--px);font-weight:400;color:var(--ink);text-align:right}
 input[type=range]{width:100%;height:32px;accent-color:#fff}
-.ring{display:block;width:min(100%,300px);aspect-ratio:1;margin:4px auto 8px}
+.ring{display:block;width:min(100%,230px);aspect-ratio:1;margin:0 auto 4px}
+.ringbox{position:sticky;top:var(--toph,52px);z-index:3;background:#000;padding:6px 0 2px;margin:-6px 0 6px;border-bottom:1px solid var(--line)}
+html,button,select,input,label,.pad{touch-action:manipulation}
+.sounds{display:grid;gap:10px}
+.desc{font-size:13px;line-height:1.35;color:var(--dim);margin:2px 0 0;min-height:1.35em}
 .patt{font:15px/1.3 var(--px);letter-spacing:.12em;text-align:center;word-break:break-all;color:var(--dim)}
 .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0 4px}
 .metrics div{border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-align:center}
@@ -105,10 +109,18 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     <p id="bpmhint" class="hint" hidden></p>
   </section>
 
+  <h2>Sons</h2>
+  <section class="card" aria-label="Sons des pistes">
+    <div id="sounds" class="sounds"><p class="hint" style="margin:0">Connecte le FM-1 pour voir ses sons.</p></div>
+    <p class="hint">Charger un son remplace le son de la piste, pas ses pas ni sa longueur, mais efface ses mouvements de potards enregistrés. Sur le FM-1, SAVE maintenu 0,7 s annule le dernier chargement. Rien n’est gardé tant que tu ne sauvegardes pas le projet.</p>
+  </section>
+
   <h2>Cercle rythmique</h2>
   <section class="card" aria-label="Cercle rythmique">
-    <svg id="ring" class="ring" viewBox="0 0 200 200" role="img" aria-label="Rythme sur le cercle : touche un point pour l’ajouter ou l’enlever"></svg>
-    <p id="patt" class="patt"></p>
+    <div class="ringbox">
+      <svg id="ring" class="ring" viewBox="0 0 200 200" role="img" aria-label="Rythme sur le cercle : touche un point pour l’ajouter ou l’enlever"></svg>
+      <p id="patt" class="patt"></p>
+    </div>
     <div id="metrics" class="metrics"></div>
     <div class="seg" role="tablist" aria-label="Construction">
       <button data-gen="euclid" class="on">Euclidien</button><button data-gen="poly">Polygones</button><button data-gen="free">À la main</button>
@@ -140,15 +152,15 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 
   <h2>Pavé de jeu</h2>
   <section class="card" aria-label="Pavé XY">
-    <div class="row" style="margin-top:0">
-      <label class="f">Piste<select id="xtrack"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
-      <label class="f">Horizontal<select id="xparam"></select></label>
-      <label class="f">Vertical<select id="yparam"></select></label>
-    </div>
+    <label class="f">Piste<select id="xtrack"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
+    <label class="f" style="margin-top:10px">Horizontal (X)<select id="xparam"></select></label>
+    <p id="xdesc" class="desc"></p>
+    <label class="f" style="margin-top:6px">Vertical (Y)<select id="yparam"></select></label>
+    <p id="ydesc" class="desc"></p>
     <div id="pad" class="pad off" style="margin-top:12px" aria-label="Pavé XY"><div id="puck" class="puck"></div></div>
     <div class="axis"><span id="xv">X —</span><span id="yv">Y —</span></div>
     <label class="check"><input type="checkbox" id="spring"> Revenir à la position de départ au relâché</label>
-    <p class="hint">Choisir une piste la sélectionne aussi sur le FM-1. Les réglages changent le son de la musique en cours.</p>
+    <p class="hint">« ≈ » : sens déduit de l’abréviation, non vérifié. Choisir une piste la sélectionne aussi sur le FM-1. Les réglages changent le son de la musique en cours.</p>
   </section>
 
   <details>
@@ -156,7 +168,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     <div class="row"><button id="copylog">Copier le journal</button><button id="disc">Déconnecter</button></div>
     <pre id="log"></pre>
   </details>
-  <p class="foot">FM-1 Lab 0.4 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  <p class="foot">FM-1 Lab 0.5 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -487,12 +499,12 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     let i = 0;
     const str = () => { let s = ''; while (i < a.length && a[i]) s += String.fromCharCode(a[i++]); i++; return s; };
     const version = str().replace(/[^\x20-\x7E]/g, '').slice(0, 60);
-    let backupCaps = null;
+    let backupCaps = null; const engines = [];
     const nums = { nengines: a[i], pCount: a[i + 1], gCount: a[i + 2], nstep: a[i + 3], pE0: a[i + 4] };
     try {
       const nengines = a[i];
       i += 5;                                         // NENGINES, P_COUNT, G_COUNT, NSTEP, P_E0
-      for (let e = 0; e < nengines; e++) str();
+      for (let e = 0; e < nengines; e++) engines.push(str().replace(/[^\x20-\x7E]/g, '').trim());
       i += 1;                                         // NTRK
       const t = a.slice(i);
       if (t[0] === 16 && t[1] === 0x55 && t[2] === 1) {
@@ -505,7 +517,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         }
       }
     } catch (e) { backupCaps = null; }
-    return { version, backupCaps, ...nums };
+    return { version, backupCaps, engines, ...nums };
   }
   async function info(link) {
     const a = await link.request(CMD.INFO, [], { timeout: 1500, retries: 1 });
@@ -685,6 +697,9 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       this.paramWrites = 0;
       /* globaux (scope 1) utiles au Lab : BPM (id 0, 40..240), SWG (1), CLK (2 : INT USB TRS) */
       this.g = { 0: 120, 1: 0, 2: o.clock || 0 };
+      this.snd = [[0, 0], [0, 3], [12, 1], [10, 0]];              /* moteur, preset de chaque piste */
+      this.user = Array.from({ length: 96 }, (_, k) => (k === 0 ? [0, 'MY BASS', 1] : k === 9 ? [8, 'DRONE', 3] : null));
+      this.loads = [];
     }
     gdescOf(id) {
       const T = { 0: ['BPM', 0, 40, 240, 120], 1: ['SWG', 1, 0, 100, 0], 2: ['CLK', 8, 0, 2, 0] };
@@ -694,7 +709,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     descOf(id) {
       if (id === 77) return null;                              /* un id sans description : pas de réponse */
       const T = { 0: ['LEVEL', 1, 0, 127, 100], 29: ['LEN', 13, 1, 64, 16], 30: ['DIV', 0, 1, 8, 4], 44: ['PAN', 2, -64, 63, 0],
-        50: ['DST', 8, 0, 59, 0], 96: ['CUT', 5, 0, 127, 96], 97: ['RES', 1, 0, 127, 40],
+        50: ['DST', 8, 0, 59, 0], 100: ['CUT', 5, 0, 127, 96], 101: ['RES', 1, 0, 127, 40], 62: ['DEC', 1, 0, 127, 0], 8: ['TONE', 2, -64, 63, 0],
         119: ['CUT', 5, 0, 127, 90], 120: ['RES', 1, 0, 127, 20], 121: ['DRIVE', 1, 0, 127, 0] };
       const d = T[id] || (id >= 119 ? ['E' + (id - 118), 0, 0, 127, 64] : [id % 5 === 0 ? '-' : 'P' + id, 0, 0, 127, 0]);
       return { label: d[0], fmt: d[1], min: d[2], max: d[3], def: d[4] };
@@ -781,7 +796,30 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       }
       if (cmd === 27) {                                  /* TRACK */
         if (n === 1) { if (a[0] > 3) return null; this.sel = a[0]; }
-        return [this.sel, 4, ...this.tracks.flatMap((t) => [0, 0, ...v14(t.p[0]), 0, 0])];
+        return [this.sel, 4, ...this.tracks.flatMap((t, k) => [this.snd[k][0], this.snd[k][1], ...v14(t.p[0]), 0, 0])];
+      }
+      if (cmd === 10) {                                  /* NAMES : moteurs du simulateur */
+        const cnt = [17, 0, 7, 6, 0, 6, 9, 7, 0, 10, 18, 0, 15, 0, 10, 0][a[0]];
+        if (n !== 1 || cnt == null) return null;
+        const s = (t) => [...t].map((c) => c.charCodeAt(0)).concat([0]);
+        return [a[0], cnt, ...Array.from({ length: cnt }, (_, k) => s(`SON ${a[0]}-${k + 1}`)).flat(), ...s('OSC'), ...s('FILTER')];
+      }
+      if (cmd === 8) {                                   /* PRESET */
+        if (n !== 2) return null;
+        this.snd[this.sel] = [a[0], a[1]]; this.loads.push([this.sel, 'f', a[0], a[1]]);
+        return [a[0], a[1]];
+      }
+      if (cmd === 16) {                                  /* UP_LIST */
+        if (n !== 2) return null;
+        const s = (t) => [...t].map((c) => c.charCodeAt(0)).concat([0]);
+        const k0 = a[0], cnt = Math.max(0, Math.min(a[1], 16, 96 - k0)), sl = this.user.slice(k0, k0 + cnt);
+        return [k0, cnt, 96, ...sl.flatMap((u) => (u ? [1, u[0], ...s(u[1])] : [0, 0, 0])), ...sl.map((u) => (u ? u[2] : 0))];
+      }
+      if (cmd === 20) {                                  /* UP_LOAD */
+        if (n !== 1) return null;
+        const u = this.user[a[0]]; if (!u) return [a[0], 1];
+        this.snd[this.sel] = [u[0], 0]; this.loads.push([this.sel, 'u', a[0]]);
+        return [a[0], 0];
       }
       if (cmd === 30) {                                  /* TRACK_STEP */
         if (n < 2 || a[0] > 3 || a[1] > 63) return null;
@@ -903,7 +941,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function (G) {
   'use strict';
   const AP = G.AP;
-  const C = { GET: 2, SET: 3, DESC: 5, TRACK: 27, TRACK_STEP: 30, TRACK_PARAM: 31 };
+  const C = { GET: 2, SET: 3, PRESET: 8, NAMES: 10, UP_LIST: 16, UP_LOAD: 20, DESC: 5, TRACK: 27, TRACK_STEP: 30, TRACK_PARAM: 31 };
   const LANES = ['KICK', 'SNARE', 'CLAP', 'HAT CL', 'HAT OP', 'TOM', 'RIM', 'BELL'];
 
   const v14 = (v) => { const u = Math.max(-8192, Math.min(8191, Math.round(v))) + 8192; return [u & 127, (u >> 7) & 127]; };
@@ -956,6 +994,118 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   async function setGlobal(link, id, v) {
     const a = await link.request(C.SET, [1, id, ...v14(v)], { timeout: 1500, match: (x) => x[0] === 1 && x[1] === id });
     return rv14(a, 2);
+  }
+
+  /* ---------- sons : noms des presets d'usine (NAMES), presets utilisateur (UP_LIST), chargement ---------- */
+  const cstr = (a, o) => { let s = ''; while (o < a.length && a[o]) s += String.fromCharCode(a[o++]); return [s.replace(/[^\x20-\x7E]/g, '').trim(), o + 1]; };
+  async function names(link, e) {
+    const a = await link.request(C.NAMES, [e], { timeout: 2000, retries: 1, match: (x) => x[0] === e });
+    const count = a[1], out = []; let o = 2, s;
+    for (let k = 0; k < count && o < a.length; k++) { [s, o] = cstr(a, o); out.push(s); }
+    const titles = []; for (let k = 0; k < 2 && o < a.length; k++) { [s, o] = cstr(a, o); titles.push(s); }
+    return { engine: e, count, names: out, titles };
+  }
+  async function upList(link, start, count) {
+    const a = await link.request(C.UP_LIST, [start, count], { timeout: 2000, retries: 1, match: (x) => x[0] === start });
+    const n = a[1], total = a[2], slots = []; let o = 3, s;
+    for (let k = 0; k < n && o < a.length; k++) { const used = a[o], eng = a[o + 1]; [s, o] = cstr(a, o + 2); slots.push({ slot: start + k, used: !!used, engine: eng, name: s, cat: 0 }); }
+    for (let k = 0; k < slots.length && o < a.length; k++) slots[k].cat = a[o++];   /* 1.2 : une catégorie par emplacement */
+    return { total, slots };
+  }
+  async function preset(link, e, k) {
+    const a = await link.request(C.PRESET, [e, k], { timeout: 3000, match: (x) => x[0] === e });
+    return a[1] === k;
+  }
+  async function upLoad(link, slot) {
+    const a = await link.request(C.UP_LOAD, [slot], { timeout: 3000, match: (x) => x[0] === slot });
+    return a[1] === 0;
+  }
+  async function trackInfo(link) {                     /* TRACK sans argument : moteur et preset de chaque piste */
+    const a = await link.request(C.TRACK, [], { timeout: 1500, retries: 1 });
+    const n = a[1], out = [];
+    for (let t = 0, o = 2; t < n && o + 5 < a.length; t++, o += 6) out.push({ engine: a[o], preset: a[o + 1] });
+    return { sel: a[0], tracks: out };
+  }
+  /* catégories des presets d'usine : table de src/category.c d'Araminta (v4.9), une lettre par preset, dans l'ordre */
+  const PRESET_CAT = ['LPBPBKLBULLPLLPLP', '', 'LKPLUUK', 'LBLLLL', 'KKLLKD', 'PLBFPL', 'BLLUPLLFL', 'KKKKKKK', 'PFPPP',
+    'UUUPUDDPUU', 'DDDDDDDDDDDDDDDDDD', 'FFFFF', 'KUBLPUKULPKBLFB', 'DD', 'BLKPBLUPLP', ''];
+  const CATS = ['', 'Basses', 'Leads', 'Nappes', 'Pincés', 'Claviers', 'Batterie', 'Effets', 'Autres'];
+  const catOfEngine = (e) => (e === 10 || e === 13 ? 6 : 8);
+  function presetCat(e, k) {
+    const ch = (PRESET_CAT[e] || '')[k];
+    const c = ch ? '?BLPUKDFO'.indexOf(ch) : -1;
+    return c > 0 ? c : catOfEngine(e);
+  }
+
+  /* ---------- paramètres de piste : rubrique et sens en français (numéros d'Araminta 4.x, P_COUNT 127, P_E0 119) ----------
+     d'après firmware/src/core.h, params.c (pages de l'appareil). « ≈ » : sens déduit de l'abréviation, non vérifié. */
+  const GRP = { VOL: 'Volume et espace', ENV: 'Enveloppe', ENVD: 'Enveloppe → modulation', LFO: 'LFO (oscillation lente)',
+    LFOD: 'LFO → modulation', MOD: 'Matrice de modulation', VOIX: 'Voix', SCL: 'Gamme et accords', ARP: 'Arpégiateur',
+    SEQ: 'Séquence', DIST: 'Distorsion (effet)', FILT: 'Filtre (effet)', CRUSH: 'Crush (effet)', PHAS: 'Phaser (effet)',
+    FLAN: 'Flanger (effet)', CHOR: 'Chorus (effet)', SLCR: 'Slicer (effet)', DRUM: 'Batterie : niveau des voies' };
+  const PM = {
+    0: ['VOL', 'niveau de la piste'], 39: ['VOL', 'panoramique gauche-droite'], 95: ['VOL', 'écartement stéréo des voix'],
+    35: ['VOL', 'envoi vers le délai'], 36: ['VOL', 'envoi vers la réverbération'], 40: ['VOL', 'lecture ou muet'],
+    1: ['ENV', 'attaque'], 2: ['ENV', 'décroissance'], 3: ['ENV', 'niveau de maintien'], 4: ['ENV', 'relâchement'],
+    118: ['ENV', 'durées en valeurs de note du tempo'],
+    5: ['ENVD', 'enveloppe vers le filtre'], 6: ['ENVD', 'enveloppe vers la hauteur'], 7: ['ENVD', 'enveloppe vers le timbre (≈)'],
+    9: ['LFO', 'vitesse'], 10: ['LFO', 'forme d’onde'], 11: ['LFO', 'phase de départ'], 12: ['LFO', 'arrivée progressive'],
+    91: ['LFO', 'calé sur le tempo'], 92: ['LFO', 'redémarre à chaque note, ou libre'], 93: ['LFO', 'bipolaire ou unipolaire'],
+    42: ['LFO', 'lissage de la forme aléatoire'],
+    13: ['LFOD', 'LFO vers la hauteur (vibrato)'], 14: ['LFOD', 'LFO vers le filtre'], 15: ['LFOD', 'LFO vers le timbre (≈)'],
+    16: ['LFOD', 'LFO vers le volume (trémolo)'],
+    37: ['VOIX', 'mono, poly ou unisson (≈)'], 38: ['VOIX', 'glissando entre les notes'], 44: ['VOIX', 'désaccord des voix en unisson'],
+    43: ['VOIX', 'accord égrené (strum)'],
+    25: ['SCL', 'tonique'], 26: ['SCL', 'gamme'], 27: ['SCL', 'calage des notes sur la gamme (≈)'], 28: ['SCL', 'transposition (demi-tons)'],
+    81: ['SCL', 'accord joué par une touche'], 82: ['SCL', 'disposition de l’accord'],
+    17: ['ARP', 'mode'], 18: ['ARP', 'vitesse'], 19: ['ARP', 'nombre d’octaves'], 20: ['ARP', 'durée des notes'],
+    21: ['ARP', 'swing'], 22: ['ARP', 'probabilité des notes'], 23: ['ARP', 'maintien'], 24: ['ARP', 'ordre des notes'],
+    29: ['SEQ', 'longueur (pas)'], 30: ['SEQ', 'division du temps'], 31: ['SEQ', 'swing'], 32: ['SEQ', 'durée des notes'],
+    94: ['SEQ', 'quantification'],
+    97: ['DIST', 'type de distorsion'], 33: ['DIST', 'intensité'], 8: ['DIST', 'timbre, plus brillant ou plus sombre'], 98: ['DIST', 'dosage (0 = coupé)'],
+    99: ['FILT', 'type (passe-bas, passe-haut…)'], 100: ['FILT', 'fréquence de coupure'], 101: ['FILT', 'résonance'], 102: ['FILT', 'dosage (0 = coupé)'],
+    103: ['CRUSH', 'résolution (bits)'], 104: ['CRUSH', 'fréquence d’échantillonnage'], 105: ['CRUSH', 'filtre passe-bas'], 106: ['CRUSH', 'dosage (0 = coupé)'],
+    107: ['PHAS', 'vitesse'], 108: ['PHAS', 'profondeur'], 109: ['PHAS', 'réinjection'], 110: ['PHAS', 'dosage (0 = coupé)'],
+    111: ['FLAN', 'vitesse'], 112: ['FLAN', 'profondeur'], 113: ['FLAN', 'dosage (0 = coupé)'],
+    114: ['CHOR', 'vitesse'], 115: ['CHOR', 'profondeur'], 116: ['CHOR', 'dosage (0 = coupé)'],
+    45: ['SLCR', 'mode du hachage'], 46: ['SLCR', 'motif'], 47: ['SLCR', 'vitesse'], 48: ['SLCR', 'dosage (0 = coupé)'],
+    83: ['DRUM', 'grosse caisse'], 84: ['DRUM', 'caisse claire'], 85: ['DRUM', 'clap'], 86: ['DRUM', 'charleston fermé'],
+    87: ['DRUM', 'charleston ouvert'], 88: ['DRUM', 'tom'], 89: ['DRUM', 'rim'], 90: ['DRUM', 'cloche'],
+  };
+  for (let k = 1; k <= 4; k++) { const b = 49 + (k - 1) * 3; PM[b] = ['MOD', `source ${k}`]; PM[b + 1] = ['MOD', `destination ${k}`]; PM[b + 2] = ['MOD', `quantité ${k}`]; }
+  const HIDE = new Set([34, 41, 96]);                  /* FXPOS, ancien GLMOD, ORDER : techniques */
+  /* paramètres du moteur (P_E0..P_E7 et les emplacements qu'ANALOG emprunte) : sens par libellé */
+  const ENG = {
+    CUT: 'fréquence de coupure du filtre', RES: 'résonance du filtre', DRV: 'saturation', DTN: 'désaccord (centièmes)',
+    DTUN: 'désaccord', MIX: 'mélange des oscillateurs', NOIS: 'bruit', WAVE: 'forme d’onde', WAVE2: 'seconde forme d’onde',
+    INT: 'intervalle de l’oscillateur 2 (demi-tons)', INT2: 'intervalle de l’oscillateur 2', INT3: 'intervalle de l’oscillateur 3',
+    SYNC: 'synchronisation d’oscillateurs (≈)', SUB: 'sous-oscillateur', SPRD: 'écart des copies (supersaw)', SWARM: 'niveau des copies (supersaw)',
+    MORPH: 'morphing de la forme (≈)', DRIFT: 'dérive « analogique » (≈)', TYPE: 'type de filtre', PW: 'largeur d’impulsion',
+    MODE: 'mode', DCW: 'intensité du timbre (≈ DCW des Casio CZ)', ENV: 'enveloppe du timbre (≈)', LINE: 'ligne de synthèse (≈)',
+    'WAV#': 'numéro de forme d’onde', DCY: 'décroissance (≈)', CHIP: 'puce émulée (≈)', DUTY: 'rapport cyclique', CRSH: 'écrasement numérique (≈)',
+    SWP: 'balayage de hauteur (≈)', VIB: 'vibrato', ARP: 'arpège rapide de puce (≈)', TONE: 'timbre, brillance', SET: 'jeu d’échantillons',
+    TUNE: 'accord', BITS: 'résolution (bits)', LOOP: 'boucle', VOWL: 'voyelle', VOWL2: 'seconde voyelle (≈)', TALK: 'passage d’une voyelle à l’autre (≈)',
+    SHIFT: 'décalage des formants (≈)', BUZZ: 'bourdonnement de la source (≈)', BRTH: 'souffle', Q: 'netteté des formants (≈)', RAND: 'part d’aléatoire',
+    REG: 'registre de l’orgue (≈)', BODY: 'médiums (≈)', TOP: 'aigus (≈)', PERC: 'percussion d’orgue', CLICK: 'clic d’attaque', ROTR: 'haut-parleur rotatif',
+    SRC: 'source', POS: 'position (≈ selon le moteur)', SIZE: 'taille des grains', DENS: 'densité', PTCH: 'hauteur (demi-tons)',
+    HARM: 'harmoniques (≈)', BEND: 'inflexion (≈)', CHRD: 'accord', SYMP: 'résonance sympathique (≈)', MODEL: 'modèle physique',
+    STRC: 'structure (≈)', BRIT: 'brillance', DAMP: 'amortissement', ACC: 'accent (≈)', BOW: 'archet', EXC: 'excitation (≈)',
+    MRPH: 'morphing (≈)', DECY: 'décroissance', FM: 'modulation de fréquence à la frappe', FOLD: 'repli d’onde (wavefolder)',
+    LEN: 'longueur', CLK: 'horloge du bruit (≈)', COLR: 'couleur du bruit', FREQ: 'fréquence du filtre', TRK: 'suivi du clavier (≈)',
+    DRFT: 'dérive (≈)', ALG: 'algorithme FM', FB: 'réinjection FM', MLVL: 'niveau des modulateurs (≈)', MRAT: 'rapport des modulateurs (≈)',
+    MEG: 'enveloppe des modulateurs (≈)', SLOT: 'patch FM (≈)', FDBK: 'réinjection', LEVEL: 'niveau', RATIO: 'rapport de fréquence',
+  };
+  /* rubrique, sens, à cacher ? — eng = nom du moteur de la piste */
+  function paramInfo(d, info, eng) {
+    const known = info && info.pCount === 127 && info.pE0 === 119;
+    if (d.id >= (info && info.pE0 || 999) || (known && (d.id === 117 || (d.id >= 61 && d.id <= 80)))) {
+      if (known && d.id >= 61 && d.id <= 80 && !/^(MORPH|DRIFT|WAVE)$/.test(d.label)) return { hide: true };
+      return { group: `Son${eng ? ' · ' + eng : ''}`, sens: ENG[d.label] || '', engine: true };
+    }
+    if (!known) return { group: 'Paramètres', sens: '' };
+    if (HIDE.has(d.id)) return { hide: true };
+    const m = PM[d.id];
+    return m ? { group: GRP[m[0]], sens: m[1] } : { group: 'Autres', sens: '' };
   }
   async function getParam(link, t, id) {
     const a = await link.request(C.TRACK_PARAM, [t, id], { timeout: 1500, retries: 1, match: (x) => x[0] === t && x[1] === id });
@@ -1039,7 +1189,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   const rotate = (pat, r) => { const n = pat.length, out = new Array(n); for (let i = 0; i < n; i++) out[(i + r) % n] = pat[i]; return out; };
 
-  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal,
+  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal, names, upList, preset, upLoad, trackInfo, presetCat, CATS, paramInfo,
     euclid, laneStep, noteStep, emptyStep, sameStep };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
@@ -1048,7 +1198,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.4';
+  const VERSION = '0.5';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -1118,7 +1268,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       log(`INFO : ${state.info.version}, ${state.info.pCount} paramètres, ${state.info.nstep} pas`);
       say(`Connecté${state.demo ? ' (démo)' : ''} : ${state.info.version}.`, 'ok');
       render();
-      await run(async () => { await loadParams(+$('xtrack').value); await loadTempo(); });
+      await run(async () => { await loadParams(+$('xtrack').value); await loadTempo(); await loadSounds(); });
     } catch (e) {
       log('connexion : ' + e.message); say('Le FM-1 ne répond pas au protocole d’Araminta.', 'err');
     } finally { state.linking = false; render(); }
@@ -1143,6 +1293,8 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   /* ---------- paramètres de la piste choisie (DESC, scope 0 = piste sélectionnée) ---------- */
   async function loadParams(t) {
     await LAB.track(state.link, t);
+    try { const ti = await LAB.trackInfo(state.link); state.trackEng = ti.tracks.map((x) => (state.info.engines || [])[x.engine] || ''); S.cur = ti.tracks; }
+    catch (e) { if (e.code !== 'timeout') throw e; state.trackEng = []; }
     const n = state.info.pCount || 0, out = [];
     let miss = 0;
     for (let id = 0; id < n; id++) {
@@ -1159,22 +1311,38 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     fillParams();
     await syncPuck();
   }
+  /* listes du pavé : par rubrique (pages du FM-1), libellé + sens en français, paramètres inertes ou techniques cachés (0.5) */
+  const ORDER = ['Son', 'Volume et espace', 'Filtre (effet)', 'Distorsion (effet)', 'Enveloppe', 'Enveloppe → modulation',
+    'LFO (oscillation lente)', 'LFO → modulation', 'Voix', 'Chorus (effet)', 'Phaser (effet)', 'Flanger (effet)', 'Crush (effet)',
+    'Slicer (effet)', 'Batterie : niveau des voies', 'Matrice de modulation', 'Gamme et accords', 'Arpégiateur', 'Séquence', 'Autres', 'Paramètres'];
+  const esc = (t) => String(t).replace(/[<>&"]/g, '');
   function fillParams() {
-    /* les paramètres du moteur de la piste (id ≥ P_E0) d'abord : un « CUT » plus bas est celui du filtre d'insertion,
-       muet tant que son MIX est à 0 */
-    const e0 = state.info.pE0 || 999, eng = (d) => d.id >= e0;
-    const count = {};
-    for (const d of state.params) count[d.label] = (count[d.label] || 0) + 1;
-    const name = (d) => (eng(d) ? 'moteur · ' : '') + d.label.replace(/[<>&"]/g, '') + (count[d.label] > 1 && !eng(d) ? ` (${d.id})` : '');
-    const sorted = state.params.filter(eng).concat(state.params.filter((d) => !eng(d)));
-    const opts = sorted.map((d) => `<option value="${d.id}">${name(d)}</option>`).join('');
+    const eng = (state.trackEng || [])[state.ptrack] || '';
+    state.pinfo = new Map();
+    const items = [];
+    for (const d of state.params) { const i = LAB.paramInfo(d, state.info, eng); if (!i.hide) { state.pinfo.set(d.id, i); items.push({ d, i }); } }
+    const rank = (g) => { const k = ORDER.findIndex((o) => g.startsWith(o)); return k < 0 ? 99 : k; };
+    const groups = new Map();
+    for (const it of items.sort((a, b) => rank(a.i.group) - rank(b.i.group) || a.d.id - b.d.id)) {
+      if (!groups.has(it.i.group)) groups.set(it.i.group, []);
+      groups.get(it.i.group).push(it);
+    }
+    const opts = [...groups].map(([g, list]) => `<optgroup label="${esc(g)}">` +
+      list.map(({ d, i }) => `<option value="${d.id}">${esc(d.label)}${i.sens ? ' — ' + esc(i.sens) : ''}</option>`).join('') + '</optgroup>').join('');
     const xs = $('xparam'), ys = $('yparam');
     xs.innerHTML = opts; ys.innerHTML = opts;
-    const pick = (re, not) => (sorted.find((d) => re.test(d.label) && d.id !== not) || {}).id;
-    const x = pick(/^(CUT|CUTOFF|FREQ|FILT|COLOR|TONE)$/i) ?? (sorted[0] || {}).id;
-    const y = pick(/^(RES|RESO|EMPH|Q)$/i, x) ?? (sorted.find((d) => d.id !== x) || {}).id;
+    const pick = (re, not) => ((items.find((x) => x.i.engine && re.test(x.d.label) && x.d.id !== not) || items.find((x) => re.test(x.d.label) && x.d.id !== not)) || {}).d;
+    const x = (pick(/^(CUT|CUTOFF|FREQ|FILT|COLOR|COLR|TONE)$/i) || (items[0] || {}).d || {}).id;
+    const yd = pick(/^(RES|RESO|EMPH|Q)$/i, x) || (items.find((it) => it.d.id !== x) || {}).d;
     if (x != null) xs.value = String(x);
-    if (y != null) ys.value = String(y);
+    if (yd) ys.value = String(yd.id);
+    describe();
+  }
+  function describe() {
+    for (const ax of ['x', 'y']) {
+      const d = P($(ax + 'param').value), i = d && state.pinfo && state.pinfo.get(d.id);
+      $(ax + 'desc').textContent = d ? `${d.label} · ${i ? i.group : ''}${i && i.sens ? ' : ' + i.sens : ''} (${d.min} à ${d.max})` : '';
+    }
   }
   const P = (id) => state.params.find((d) => d.id === +id);
 
@@ -1282,6 +1450,65 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   $('enoten').addEventListener('change', noteFix); $('enoteo').addEventListener('change', noteFix);
 
+
+  /* ---------- sons des pistes : presets d'usine par catégorie + sons utilisateur (0.5) ---------- */
+  const S = { fac: [], user: [], cur: [] };
+  async function loadSounds() {
+    const eng = state.info.engines || [], fac = [];
+    for (let e = 0; e < eng.length; e++) {
+      prog('Lecture des sons', e + 1, eng.length + 1);
+      if (!eng[e] || eng[e] === '-') continue;
+      try { const r = await LAB.names(state.link, e); r.names.forEach((nm, k) => fac.push({ e, k, name: nm || `#${k + 1}`, eng: eng[e], cat: LAB.presetCat(e, k) })); }
+      catch (x) { if (x.code !== 'timeout') throw x; log(`sons : pas de liste pour ${eng[e]}`); }
+    }
+    const user = [];
+    try {
+      for (let start = 0, total = 96; start < total;) {
+        const r = await LAB.upList(state.link, start, 8); total = r.total;
+        if (!r.slots.length) break;
+        for (const u of r.slots) if (u.used) user.push(Object.assign(u, { eng: eng[u.engine] || '?' }));
+        start += r.slots.length;
+      }
+    } catch (x) { if (x.code !== 'timeout') throw x; log('sons : liste des sons utilisateur sans réponse'); }
+    prog('Lecture des sons', 1, 1);
+    S.fac = fac; S.user = user;
+    S.cur = (await LAB.trackInfo(state.link)).tracks;
+    fillSounds();
+    log(`sons : ${fac.length} presets d’usine, ${user.length} sons utilisateur`);
+  }
+  function fillSounds() {
+    const box = $('sounds'); box.innerHTML = '';
+    const eng = state.info.engines || [];
+    for (let t = 0; t < 4; t++) {
+      const c = S.cur[t] || {}, match = S.fac.find((f) => f.e === c.engine && f.k === c.preset);
+      let h = `<option value="">${match ? '' : 'son actuel : ' + esc(eng[c.engine] || '?')}</option>`;
+      for (let cat = 1; cat < LAB.CATS.length; cat++) {
+        const list = S.fac.filter((f) => f.cat === cat);
+        if (list.length) h += `<optgroup label="${LAB.CATS[cat]}">` + list.map((f) => `<option value="f:${f.e}:${f.k}">${esc(f.name)} · ${esc(f.eng)}</option>`).join('') + '</optgroup>';
+      }
+      if (S.user.length) h += '<optgroup label="Mes sons">' + S.user.map((u) => `<option value="u:${u.slot}">★ ${esc(u.name)} · ${esc(u.eng)}${u.cat ? ' (' + LAB.CATS[u.cat] + ')' : ''}</option>`).join('') + '</optgroup>';
+      const lab = document.createElement('label'); lab.className = 'f'; lab.textContent = `Piste ${t + 1}`;
+      const sel = document.createElement('select'); sel.id = 'snd' + t; sel.innerHTML = h;
+      if (match) { sel.value = `f:${match.e}:${match.k}`; sel.options[0].hidden = true; }
+      sel.addEventListener('change', () => { if (sel.value) run(() => loadSound(t, sel.value)); });
+      lab.append(sel); box.append(lab);
+    }
+    render();
+  }
+  async function loadSound(t, v) {
+    const [kind, a, b] = v.split(':');
+    const name = kind === 'f' ? (() => { const f = S.fac.find((x) => x.e === +a && x.k === +b); return f ? `${f.name} (${f.eng})` : v; })()
+      : (() => { const u = S.user.find((x) => x.slot === +a); return u ? `★ ${u.name} (${u.eng})` : v; })();
+    await LAB.track(state.link, t);
+    const ok = kind === 'f' ? await LAB.preset(state.link, +a, +b) : await LAB.upLoad(state.link, +a);
+    log(`piste ${t + 1} : son ${name}${ok ? '' : ' — refusé par le FM-1'}`);
+    say(ok ? `Piste ${t + 1} : ${name} chargé.` : `Le FM-1 a refusé ce son.`, ok ? 'ok' : 'warn');
+    S.cur = (await LAB.trackInfo(state.link)).tracks;
+    if (t === state.ptrack) await loadParams(t);
+    else await LAB.track(state.link, state.ptrack);
+    fillSounds();
+  }
+
   /* ---------- tempo : BPM global (SET/GET scope 1), id trouvé par son nom (DESC) ---------- */
   const T = { id: null, clk: null, clkNames: null, v: null, min: 40, max: 240, pend: null, p: null, from: null, taps: [] };
   async function findGlobal(label) {
@@ -1328,7 +1555,8 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   $('bpm').addEventListener('change', () => tempoDone());
   $('bpmdn').addEventListener('click', () => { tempoTo((T.v ?? 120) - 1); tempoDone(); });
   $('bpmup').addEventListener('click', () => { tempoTo((T.v ?? 120) + 1); tempoDone(); });
-  $('bpmtap').addEventListener('click', () => {                         /* tap tempo : moyenne des 4 derniers intervalles */
+  $('bpmtap').addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();                         /* tap tempo : moyenne des 4 derniers intervalles */
     const now = performance.now();
     if (T.taps.length && now - T.taps[T.taps.length - 1] > 2000) T.taps = [];
     T.taps.push(now); if (T.taps.length > 5) T.taps.shift();
@@ -1422,6 +1650,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     $('eundo').disabled = !ok || state.busy || !state.undo;
     $('connect').disabled = state.busy;
     for (const id of ['xtrack', 'xparam', 'yparam']) $(id).disabled = !ok || state.busy;
+    for (let t = 0; t < 4; t++) if ($('snd' + t)) $('snd' + t).disabled = !ok || state.busy;
     for (const id of ['bpm', 'bpmdn', 'bpmup', 'bpmtap', 'bpmread']) $(id).disabled = !ok || state.busy || (id !== 'bpmread' && T.id == null);
     $('pad').classList.toggle('off', !padOn());
   }
@@ -1438,10 +1667,12 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   $('eundo').addEventListener('click', () => run(undoEuclid));
   $('xtrack').addEventListener('change', () => run(() => loadParams(+$('xtrack').value)));
   const axisLog = () => { const px = P($('xparam').value), py = P($('yparam').value); log(`pavé : X = ${px ? px.label + ' (id ' + px.id + ')' : '?'}, Y = ${py ? py.label + ' (id ' + py.id + ')' : '?'}, piste ${state.ptrack + 1}`); };
-  $('xparam').addEventListener('change', () => run(async () => { await syncPuck(); axisLog(); }));
-  $('yparam').addEventListener('change', () => run(async () => { await syncPuck(); axisLog(); }));
+  $('xparam').addEventListener('change', () => { describe(); run(async () => { await syncPuck(); axisLog(); }); });
+  $('yparam').addEventListener('change', () => { describe(); run(async () => { await syncPuck(); axisLog(); }); });
 
   lanesUI(); polyUI(); drawRing(); render();
+  const topH = () => document.documentElement.style.setProperty('--toph', document.querySelector('.top').offsetHeight + 'px');
+  topH(); addEventListener('resize', topH);
   log(`page prête, version ${VERSION} — ${navigator.userAgent}`);
   say(navigator.requestMIDIAccess ? 'Branche le FM-1 puis touche « Connecter le FM-1 ».' : 'Pas de MIDI ici : ouvre la page dans Web MIDI Browser, ou essaie la démo.', navigator.requestMIDIAccess ? '' : 'warn');
   if (/[?&#]demo\b/.test(location.search + location.hash)) connect(true);
