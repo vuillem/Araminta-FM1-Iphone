@@ -44,6 +44,7 @@ button.link{border:0;padding:0;min-height:0;background:none;text-decoration:unde
 label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 select,input[type=number]{font-size:16px;min-height:44px;width:100%;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:6px 8px}
 .sl{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.6em;align-items:center;gap:10px;margin:8px 0;font-size:14px;color:var(--dim)}
+.pair{display:flex;gap:6px}.pair select{flex:1;min-width:0}
 .sl b{font:20px/1 var(--px);font-weight:400;color:var(--ink);text-align:right}
 input[type=range]{width:100%;height:32px;accent-color:#fff}
 .ring{display:block;width:min(100%,300px);aspect-ratio:1;margin:4px auto 8px}
@@ -95,6 +96,15 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   <div id="progress" class="progress" hidden><div class="bar"><i></i></div><span></span></div>
   <p id="msg" class="msg" aria-live="polite"></p>
 
+  <h2>Tempo</h2>
+  <section class="card" aria-label="Tempo">
+    <div class="sl"><span>BPM</span><input type="range" id="bpm" min="40" max="240" value="120" disabled><b id="bpmv">—</b></div>
+    <div class="row">
+      <button id="bpmdn" disabled>−1</button><button id="bpmup" disabled>+1</button><button id="bpmtap" disabled>Tap</button><button id="bpmread" disabled>Relire</button>
+    </div>
+    <p id="bpmhint" class="hint" hidden></p>
+  </section>
+
   <h2>Cercle rythmique</h2>
   <section class="card" aria-label="Cercle rythmique">
     <svg id="ring" class="ring" viewBox="0 0 200 200" role="img" aria-label="Rythme sur le cercle : touche un point pour l’ajouter ou l’enlever"></svg>
@@ -119,7 +129,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     </div>
     <div class="row">
       <label class="f" id="elanebox">Voie<select id="elane"></select></label>
-      <label class="f" id="enotebox" hidden>Note (MIDI)<input type="number" id="enote" min="0" max="127" value="48" inputmode="numeric"></label>
+      <label class="f" id="enotebox" hidden>Note<span class="pair"><select id="enoten"></select><select id="enoteo"></select></span></label>
     </div>
     <div class="row">
       <button id="ewrite" class="primary" disabled>Écrire sur la piste</button>
@@ -146,7 +156,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     <div class="row"><button id="copylog">Copier le journal</button><button id="disc">Déconnecter</button></div>
     <pre id="log"></pre>
   </details>
-  <p class="foot">FM-1 Lab 0.3.1 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  <p class="foot">FM-1 Lab 0.4 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -673,6 +683,13 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       this.tracks = [0, 1, 2, 3].map((t) => ({ p: new Int16Array(127).map((_, id) => (this.descOf(id) || { def: 0 }).def),
         step: Array.from({ length: 64 }, () => ({ n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0, chance: 100, ratchet: 1, nudge: 0 })) }));
       this.paramWrites = 0;
+      /* globaux (scope 1) utiles au Lab : BPM (id 0, 40..240), SWG (1), CLK (2 : INT USB TRS) */
+      this.g = { 0: 120, 1: 0, 2: o.clock || 0 };
+    }
+    gdescOf(id) {
+      const T = { 0: ['BPM', 0, 40, 240, 120], 1: ['SWG', 1, 0, 100, 0], 2: ['CLK', 8, 0, 2, 0] };
+      const d = T[id]; if (!d) return null;
+      return { label: d[0], fmt: d[1], min: d[2], max: d[3], def: d[4], names: d[0] === 'CLK' ? ['INT', 'USB', 'TRS'] : null };
     }
     descOf(id) {
       if (id === 77) return null;                              /* un id sans description : pas de réponse */
@@ -743,10 +760,19 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         ((st.hit >> 7) & 1) | (((st.acc >> 7) & 1) << 1), st.chance, st.ratchet, st.nudge + 8];
       if (cmd === 5) {                                   /* DESC */
         if (n !== 2 || a[1] >= 127) return null;
-        const d = this.descOf(a[1]), s = (t) => [...t].map((c) => c.charCodeAt(0)).concat([0]);
+        const d = a[0] === 1 ? this.gdescOf(a[1]) : this.descOf(a[1]), s = (t) => [...t].map((c) => c.charCodeAt(0)).concat([0]);
         if (!d) return null;
-        const names = d.fmt === 8 ? Array.from({ length: d.max - d.min + 1 }, (_, k) => s('NOM' + k)).flat() : [];
+        const names = d.fmt === 8 ? Array.from({ length: d.max - d.min + 1 }, (_, k) => s(d.names ? d.names[k] : 'NOM' + k)).flat() : [];
         return [a[0], a[1], d.fmt, ...v14(d.min), ...v14(d.max), ...v14(d.def), ...s(d.label), ...s(''), ...names];
+      }
+      if ((cmd === 2 || cmd === 3) && a[0] === 1) {      /* GET / SET global */
+        const d = this.gdescOf(a[1]); if (!d || (cmd === 2 ? n !== 2 : n !== 4)) return null;
+        if (cmd === 3) this.g[a[1]] = Math.max(d.min, Math.min(d.max, rv(a, 2)));
+        return [1, a[1], ...v14(this.g[a[1]])];
+      }
+      if (cmd === 2) {                                   /* GET scope 0 */
+        if (n !== 2 || !this.descOf(a[1])) return null;
+        return [0, a[1], ...v14(this.tracks[this.sel].p[a[1]])];
       }
       if (cmd === 3) {                                   /* SET scope 0 : piste sélectionnée */
         if (n !== 4 || a[1] >= 127) return null;
@@ -877,7 +903,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function (G) {
   'use strict';
   const AP = G.AP;
-  const C = { SET: 3, DESC: 5, TRACK: 27, TRACK_STEP: 30, TRACK_PARAM: 31 };
+  const C = { GET: 2, SET: 3, DESC: 5, TRACK: 27, TRACK_STEP: 30, TRACK_PARAM: 31 };
   const LANES = ['KICK', 'SNARE', 'CLAP', 'HAT CL', 'HAT OP', 'TOM', 'RIM', 'BELL'];
 
   const v14 = (v) => { const u = Math.max(-8192, Math.min(8191, Math.round(v))) + 8192; return [u & 127, (u >> 7) & 127]; };
@@ -921,6 +947,15 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   async function setStep(link, t, i, s) {
     const a = await link.request(C.TRACK_STEP, [t, i, ...encodeStep(s)], { timeout: 1500, match: (x) => x[0] === t && x[1] === i });
     return decodeStep(a, 2);
+  }
+  /* GET / SET d'un paramètre global (scope 1), ex. BPM */
+  async function getGlobal(link, id) {
+    const a = await link.request(C.GET, [1, id], { timeout: 1500, retries: 1, match: (x) => x[0] === 1 && x[1] === id });
+    return rv14(a, 2);
+  }
+  async function setGlobal(link, id, v) {
+    const a = await link.request(C.SET, [1, id, ...v14(v)], { timeout: 1500, match: (x) => x[0] === 1 && x[1] === id });
+    return rv14(a, 2);
   }
   async function getParam(link, t, id) {
     const a = await link.request(C.TRACK_PARAM, [t, id], { timeout: 1500, retries: 1, match: (x) => x[0] === t && x[1] === id });
@@ -1004,7 +1039,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   const rotate = (pat, r) => { const n = pat.length, out = new Array(n); for (let i = 0; i < n; i++) out[(i + r) % n] = pat[i]; return out; };
 
-  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam,
+  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal,
     euclid, laneStep, noteStep, emptyStep, sameStep };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
@@ -1013,7 +1048,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.3.1';
+  const VERSION = '0.4';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -1083,7 +1118,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       log(`INFO : ${state.info.version}, ${state.info.pCount} paramètres, ${state.info.nstep} pas`);
       say(`Connecté${state.demo ? ' (démo)' : ''} : ${state.info.version}.`, 'ok');
       render();
-      await run(() => loadParams(+$('xtrack').value));
+      await run(async () => { await loadParams(+$('xtrack').value); await loadTempo(); });
     } catch (e) {
       log('connexion : ' + e.message); say('Le FM-1 ne répond pas au protocole d’Araminta.', 'err');
     } finally { state.linking = false; render(); }
@@ -1200,7 +1235,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   });
   async function writeEuclid() {
     const t = +$('etrack').value, n = +$('en').value, pat = current(), k = pat.filter(Boolean).length;
-    const lane = $('emode').value === 'lane', l = +$('elane').value, note = Math.max(0, Math.min(127, +$('enote').value || 48));
+    const lane = $('emode').value === 'lane', l = +$('elane').value, note = noteVal();
     const old = [], undo = { t, steps: [], len: null };
     for (let i = 0; i < n; i++) { old.push(await LAB.getStep(state.link, t, i)); prog('Lecture des pas', i + 1, 2 * n); }
     state.undo = undo;                                  /* annulable même si l'écriture s'interrompt en route */
@@ -1236,7 +1271,72 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     log(`annulation : ${u.steps.length} pas rétablis sur la piste ${u.t + 1}`);
     say(`Piste ${u.t + 1} remise comme avant.`, 'ok');
   }
-  const noteName = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1);
+  const noteName = (n) => NOTE[n % 12] + (Math.floor(n / 12) - 1);   /* comme l'écran du FM-1 (ui.c note_name) : 60 = C4 */
+  /* note en clair : nom + octave (0.4) */
+  $('enoten').innerHTML = NOTE.map((x, i) => `<option value="${i}">${x}</option>`).join('');
+  $('enoteo').innerHTML = Array.from({ length: 11 }, (_, k) => `<option value="${k - 1}">${k - 1}</option>`).join('');
+  $('enoten').value = '0'; $('enoteo').value = '3';                    /* C3 = 48, la valeur d'avant */
+  function noteVal() { return Math.max(0, Math.min(127, (+$('enoteo').value + 1) * 12 + +$('enoten').value)); }
+  function noteFix() {                                                  /* au-delà de G9 (127) : on ramène à G9 */
+    if ((+$('enoteo').value + 1) * 12 + +$('enoten').value > 127) $('enoten').value = '7';
+  }
+  $('enoten').addEventListener('change', noteFix); $('enoteo').addEventListener('change', noteFix);
+
+  /* ---------- tempo : BPM global (SET/GET scope 1), id trouvé par son nom (DESC) ---------- */
+  const T = { id: null, clk: null, clkNames: null, v: null, min: 40, max: 240, pend: null, p: null, from: null, taps: [] };
+  async function findGlobal(label) {
+    const tryId = async (id) => { try { const d = await LAB.desc(state.link, 1, id, { timeout: 900, retries: 0 }); return d && d.label === label ? d : null; } catch (e) { if (e.code !== 'timeout') throw e; return null; } };
+    const guess = { BPM: 0, CLK: 2 }[label];
+    let d = guess != null ? await tryId(guess) : null;
+    for (let id = 0; !d && id < (state.info.gCount || 0); id++) if (id !== guess) d = await tryId(id);
+    return d;
+  }
+  async function loadTempo() {
+    const d = await findGlobal('BPM');
+    if (!d) { T.id = null; log('tempo : paramètre BPM introuvable'); return; }
+    T.id = d.id; T.min = d.min; T.max = d.max;
+    $('bpm').min = d.min; $('bpm').max = d.max;
+    T.v = await LAB.getGlobal(state.link, T.id);
+    const c = await findGlobal('CLK');
+    T.clk = c ? await LAB.getGlobal(state.link, c.id) : null; T.clkNames = c ? c.names : null;
+    showTempo();
+    const cn = T.clk == null ? '?' : (T.clkNames && T.clkNames[T.clk]) || T.clk;
+    log(`tempo : ${T.v} BPM, horloge ${cn}`);
+    const ext = T.clk != null && T.clk !== 0;
+    $('bpmhint').hidden = !ext;
+    if (ext) $('bpmhint').textContent = `Le FM-1 suit l’horloge ${cn} : s’il en reçoit une, c’est elle qui fixe le tempo et ton réglage sera remplacé.`;
+  }
+  function showTempo() { $('bpmv').textContent = T.v ?? '—'; if (T.v != null) $('bpm').value = T.v; }
+  function tempoTo(v) {
+    if (T.id == null || !state.link) return;
+    v = Math.max(T.min, Math.min(T.max, Math.round(v)));
+    if (T.from == null) T.from = T.v;
+    T.pend = v; $('bpmv').textContent = v;
+    if (!T.p) T.p = (async () => {
+      try { while (T.pend != null) { const x = T.pend; T.pend = null; T.v = await LAB.setGlobal(state.link, T.id, x); } }
+      catch (e) { log('tempo : ' + e.message); }
+      finally { T.p = null; showTempo(); }
+    })();
+    return T.p;
+  }
+  async function tempoDone() {                                         /* résumé dans le journal une fois la valeur arrivée */
+    if (T.p) await T.p;
+    if (T.from != null && T.from !== T.v) log(`tempo : ${T.from} → ${T.v} BPM`);
+    T.from = null;
+  }
+  $('bpm').addEventListener('input', () => tempoTo(+$('bpm').value));
+  $('bpm').addEventListener('change', () => tempoDone());
+  $('bpmdn').addEventListener('click', () => { tempoTo((T.v ?? 120) - 1); tempoDone(); });
+  $('bpmup').addEventListener('click', () => { tempoTo((T.v ?? 120) + 1); tempoDone(); });
+  $('bpmtap').addEventListener('click', () => {                         /* tap tempo : moyenne des 4 derniers intervalles */
+    const now = performance.now();
+    if (T.taps.length && now - T.taps[T.taps.length - 1] > 2000) T.taps = [];
+    T.taps.push(now); if (T.taps.length > 5) T.taps.shift();
+    if (T.taps.length < 2) { say('Tape encore en rythme…'); return; }
+    const iv = (T.taps[T.taps.length - 1] - T.taps[0]) / (T.taps.length - 1);
+    tempoTo(60000 / iv); tempoDone();
+  });
+  $('bpmread').addEventListener('click', () => run(loadTempo));
 
   /* ---------- pavé XY : on envoie toujours la dernière valeur, une requête à la fois ---------- */
   const pend = { x: null, y: null }, cur = { x: null, y: null }, origin = { x: null, y: null };
@@ -1288,7 +1388,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   const padOn = () => !!state.link && !!state.info && !state.busy && state.params.length > 1;
   $('pad').addEventListener('pointerdown', (e) => {
-    if (!padOn()) return;
+    if (!padOn() || !e.isPrimary || (gest && !gest.done)) return;   /* un seul doigt à la fois (0.4) */
     $('pad').setPointerCapture(e.pointerId); origin.x = cur.x; origin.y = cur.y;
     gest = { t: state.ptrack, x0: cur.x, y0: cur.y, n: 0, diff: 0, err: null, t0: Date.now() };
     padAt(e);
@@ -1322,6 +1422,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     $('eundo').disabled = !ok || state.busy || !state.undo;
     $('connect').disabled = state.busy;
     for (const id of ['xtrack', 'xparam', 'yparam']) $(id).disabled = !ok || state.busy;
+    for (const id of ['bpm', 'bpmdn', 'bpmup', 'bpmtap', 'bpmread']) $(id).disabled = !ok || state.busy || (id !== 'bpmread' && T.id == null);
     $('pad').classList.toggle('off', !padOn());
   }
   $('connect').addEventListener('click', () => connect(false));
