@@ -79,4 +79,4 @@ Les deux pages ont un **mode démo** qui simule un FM-1 : bouton « Démo » ou 
 
 ## Licence
 
-À préciser.
+GPL-3.0
