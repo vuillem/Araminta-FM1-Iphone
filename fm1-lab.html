@@ -146,7 +146,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     <div class="row"><button id="copylog">Copier le journal</button><button id="disc">Déconnecter</button></div>
     <pre id="log"></pre>
   </details>
-  <p class="foot">FM-1 Lab 0.3 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  <p class="foot">FM-1 Lab 0.3.1 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -1013,7 +1013,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.3';
+  const VERSION = '0.3.1';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -1240,18 +1240,26 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 
   /* ---------- pavé XY : on envoie toujours la dernière valeur, une requête à la fois ---------- */
   const pend = { x: null, y: null }, cur = { x: null, y: null }, origin = { x: null, y: null };
-  let pumping = false;
-  async function pump() {
-    if (pumping || !state.link) return;
-    pumping = true;
+  /* un geste = du doigt posé au doigt levé ; résumé dans le journal à la fin (0.3.1) */
+  let pumpP = null, gest = null;
+  function pump() {
+    if (!pumpP && state.link) pumpP = drain().finally(() => { pumpP = null; });
+    return pumpP || Promise.resolve();
+  }
+  async function send(axis, v) {
+    const id = +$(axis === 'x' ? 'xparam' : 'yparam').value;
+    const back = await LAB.setParam(state.link, state.ptrack, id, v);
+    cur[axis] = back;
+    if (gest) { gest.n++; if (back !== v) gest.diff++; }
+  }
+  async function drain() {
     try {
       while (pend.x != null || pend.y != null) {
-        const t = state.ptrack;
-        if (pend.x != null) { const v = pend.x; pend.x = null; cur.x = await LAB.setParam(state.link, t, +$('xparam').value, v); }
-        if (pend.y != null) { const v = pend.y; pend.y = null; cur.y = await LAB.setParam(state.link, t, +$('yparam').value, v); }
+        if (pend.x != null) { const v = pend.x; pend.x = null; await send('x', v); }
+        if (pend.y != null) { const v = pend.y; pend.y = null; await send('y', v); }
         showAxis();
       }
-    } catch (e) { log('pavé : ' + e.message); } finally { pumping = false; }
+    } catch (e) { if (gest) gest.err = e.message; else log('pavé : ' + e.message); }
   }
   function showAxis() {
     const px = P($('xparam').value), py = P($('yparam').value);
@@ -1281,12 +1289,25 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   const padOn = () => !!state.link && !!state.info && !state.busy && state.params.length > 1;
   $('pad').addEventListener('pointerdown', (e) => {
     if (!padOn()) return;
-    $('pad').setPointerCapture(e.pointerId); origin.x = cur.x; origin.y = cur.y; padAt(e);
+    $('pad').setPointerCapture(e.pointerId); origin.x = cur.x; origin.y = cur.y;
+    gest = { t: state.ptrack, x0: cur.x, y0: cur.y, n: 0, diff: 0, err: null, t0: Date.now() };
+    padAt(e);
   });
   $('pad').addEventListener('pointermove', (e) => { if (padOn() && $('pad').hasPointerCapture(e.pointerId)) padAt(e); });
-  const release = () => {
-    if ($('spring').checked && origin.x != null) { pend.x = origin.x; pend.y = origin.y; pump(); }
+  const release = async () => {
+    const g = gest; if (!g || g.done) return;
+    g.done = true;
+    await pump();                                        /* les dernières valeurs partent avant le résumé */
+    const xEnd = cur.x, yEnd = cur.y;
+    if ($('spring').checked && origin.x != null) { pend.x = origin.x; pend.y = origin.y; await pump(); }
     origin.x = origin.y = null;
+    const px = P($('xparam').value), py = P($('yparam').value);
+    const ax = (p, a, b) => `${p ? p.label : '?'} ${a ?? '?'}→${b ?? '?'}`;
+    log(`pavé piste ${g.t + 1} : ${ax(px, g.x0, xEnd)}, ${ax(py, g.y0, yEnd)} — ${g.n} envois en ${((Date.now() - g.t0) / 1000).toFixed(1)} s`
+      + (g.diff ? `, ${g.diff} valeur(s) corrigée(s) par le FM-1` : '')
+      + ($('spring').checked ? ' (ressort : valeurs d\'origine rétablies)' : '')
+      + (g.err ? ` — erreur : ${g.err}` : ''));
+    if (gest === g) gest = null;
   };
   $('pad').addEventListener('pointerup', release);
   $('pad').addEventListener('pointercancel', release);
@@ -1315,8 +1336,9 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   $('ewrite').addEventListener('click', () => run(writeEuclid));
   $('eundo').addEventListener('click', () => run(undoEuclid));
   $('xtrack').addEventListener('change', () => run(() => loadParams(+$('xtrack').value)));
-  $('xparam').addEventListener('change', () => run(syncPuck));
-  $('yparam').addEventListener('change', () => run(syncPuck));
+  const axisLog = () => { const px = P($('xparam').value), py = P($('yparam').value); log(`pavé : X = ${px ? px.label + ' (id ' + px.id + ')' : '?'}, Y = ${py ? py.label + ' (id ' + py.id + ')' : '?'}, piste ${state.ptrack + 1}`); };
+  $('xparam').addEventListener('change', () => run(async () => { await syncPuck(); axisLog(); }));
+  $('yparam').addEventListener('change', () => run(async () => { await syncPuck(); axisLog(); }));
 
   lanesUI(); polyUI(); drawRing(); render();
   log(`page prête, version ${VERSION} — ${navigator.userAgent}`);
