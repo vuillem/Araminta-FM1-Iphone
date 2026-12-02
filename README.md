@@ -1,1 +1,82 @@
-# Araminta-FM1-Iphone
+# Araminta FM-1 ⇄ iPhone
+
+Deux pages web pour utiliser un **M-VAVE FM-1 sous firmware Araminta** depuis un iPhone, branché en USB :
+
+| Page | Version | À quoi elle sert |
+| --- | --- | --- |
+| [`araminta-fm1-iphone.html`](https://vuillem.github.io/Araminta-FM1-Iphone/araminta-fm1-iphone.html) | 1.0.7 | Sauvegarder les projets du FM-1 sur l’iPhone et les renvoyer |
+| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.4 | Tempo, rythmes sur un cercle, pavé de jeu tactile (prototype) |
+
+Outils indépendants et **non officiels** : ils ne sont ni produits ni soutenus par l’auteur d’Araminta, par Hügelton Instruments (Felucca) ou par M-VAVE.
+
+---
+
+## Ce qu’il faut
+
+- **Un FM-1 sous Araminta.** Testé avec **ARAMINTA v4.9**. Les autres versions ne sont pas testées.
+- **Un câble USB.** USB-C vers USB-C pour les iPhone 15 et suivants, ou l’adaptateur Lightning vers USB pour appareil photo.
+  - Le Bluetooth ne fonctionne pas : Araminta n’active pas la radio du FM-1.
+  - La prise MIDI mini-jack du FM-1 ne convient pas non plus : elle ne fait qu’entrer, et ignore les messages SysEx dont ces pages ont besoin.
+- **Un navigateur iPhone avec Web MIDI et SysEx.** Safari et Chrome sur iPhone n’ont pas le MIDI. Navigateurs essayés :
+  - **Web MIDI Browser** : sauvegarde testée et fonctionnelle.
+  - **MIDIWeb** : FM-1 Lab testé et fonctionnel. Dans cette app, le sélecteur de fichiers ne marche pas : passer par **Copier / Coller**.
+- Sur ordinateur : Chrome ou Edge.
+
+## Sauvegarde : `araminta-fm1-iphone.html`
+
+- **Lire le FM-1** : la musique en cours et les projets A à D.
+- **Garder** un projet sur l’iPhone, dans la bibliothèque de la page et en fichier. « Tout garder » fait un lot.
+- **Envoyer…** un projet vers A à D ou vers la musique en cours. Avant d’écrire, la page copie l’ancien contenu ; après, elle relit pour vérifier.
+- **Fichiers** au format d’export de projet de l’éditeur web officiel d’Araminta (`felucca-project`), lisibles par les deux. La page lit aussi les sauvegardes complètes de l’éditeur.
+- Les projets aux anciens formats FUN1 à FUN6, qu’Araminta ne lit plus depuis sa version 3.6, sont refusés.
+
+Pendant un transfert, la lecture du FM-1 s’arrête.
+
+## FM-1 Lab : `fm1-lab.html` (prototype)
+
+**Tempo.** Curseur de 40 à 240 BPM, boutons −1 / +1, *Tap*, *Relire*. Si le FM-1 suit une horloge externe (USB ou mini-jack), c’est elle qui fixe le tempo. Le tempo est enregistré avec le projet : penser à sauvegarder le projet sur le FM-1.
+
+**Cercle rythmique**, inspiré de la figuration circulaire des rythmes présentée sur [Mathémusique](https://www.mathemusique.fr/). Les mesures ci-dessous sont ma propre adaptation, pas des formules reprises du site.
+- Trois façons de faire un rythme :
+  - **euclidien** (k coups répartis le plus régulièrement possible sur n pas) ;
+  - **somme de polygones** (deux polygones réguliers superposés) ;
+  - **libre** (toucher le cercle pour ajouter ou enlever un coup).
+- Rotation du motif.
+- Quatre mesures : nombre de coups, équilibre (centre de gravité, point rouge), régularité, imparité.
+- **Écrire sur la piste** :
+  - sur une voie de batterie, ou sur une note (nom + octave, C4 = 60 comme sur l’écran du FM-1) ;
+  - la longueur de la piste (LEN) devient le nombre de pas du cercle ;
+  - **Annuler** rétablit la dernière écriture.
+
+**Pavé de jeu.** Deux paramètres de la piste choisie, un sur chaque axe. Option *ressort* : retour aux valeurs de départ quand on lève le doigt. Sur un vrai FM-1, comptez environ 8 à 10 valeurs envoyées par seconde.
+
+**Journal.** Chaque action y laisse une ligne ; *Copier le journal* pour le partager en cas de souci.
+
+Rien n’est sauvegardé dans le FM-1 tant que vous ne sauvegardez pas le projet sur l’appareil.
+
+## Essayer sans FM-1
+
+Les deux pages ont un **mode démo** qui simule un FM-1 : bouton « Démo » ou « Essayer sans FM-1 ».
+
+## Limites connues
+
+- Une seule requête à la fois vers le FM-1 : les gros transferts prennent quelques secondes.
+- Si un morceau (SONG) est en lecture, Araminta ignore les écritures de pas. Le Lab le signale.
+- Écrire un rythme raccourcit ou allonge la piste. Les pas au-delà de la nouvelle longueur ne sont pas effacés, seulement plus joués.
+- Prototype testé sur un seul FM-1. Faites une sauvegarde avant d’écrire dans les projets A à D.
+
+## Dépannage
+
+1. Le FM-1 n’apparaît pas : rebrancher le câble, puis toucher « Connecter » de nouveau.
+2. Le FM-1 apparaît mais ne répond pas : vérifier qu’il est bien sous Araminta.
+3. Dans tous les cas : *Copier le journal* et le joindre à une *issue* de ce dépôt.
+
+## Crédits
+
+- **Araminta** : firmware de Wulgaren, dérivé de **Felucca** de Leo Kuroshita (Hügelton Instruments). Le protocole utilisé est décrit dans `web/EDITOR_PROTOCOL.md` du dépôt [Wulgaren/Araminta](https://github.com/Wulgaren/Araminta).
+- **Mathémusique** : inspiration pour la représentation circulaire des rythmes.
+- Pages écrites avec l’aide de Claude (Anthropic).
+
+## Licence
+
+À préciser.
