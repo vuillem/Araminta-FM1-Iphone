@@ -36,6 +36,7 @@ h2{font:22px/1.1 var(--px);font-weight:400;margin:30px 0 10px;letter-spacing:.03
 button{font:600 16px/1.2 var(--ui);min-height:44px;padding:10px 14px;border-radius:11px;border:1px solid var(--ink);
   background:transparent;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.primary{background:var(--ink);color:#000}
+button.warn{border-color:#e0705f;color:#ffb3a6}
 button:disabled{opacity:.38;cursor:default}
 button.link{border:0;padding:0;min-height:0;background:none;text-decoration:underline;text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
@@ -84,6 +85,21 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,Menlo,monospace;color:var(--dim);max-height:260px;
   overflow:auto;background:var(--panel);padding:10px;border-radius:9px}
 .foot{margin-top:24px;color:var(--dim);font-size:12px}
+
+.fold{margin:22px 0 8px}
+.foldbtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;font:inherit;width:100%;min-height:36px}
+.foldbtn::before{content:'▾';font-size:14px;color:var(--dim);width:12px}
+.blk.shut .foldbtn::before{content:'▸'}
+.blk.shut > section{display:none}
+.recbar{border:1px solid #e0705f;color:#ffb3a6;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px}
+.recline{color:#ffb3a6;font-size:14px;margin:6px 0 0}
+.pad.rec{border-color:#e0705f}
+@media (min-width:900px){
+  main{max-width:1180px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+  .colB{position:sticky;top:calc(var(--toph,52px) + 8px)}
+  .colB .pad{width:min(100%,calc(100vh - 500px));min-width:260px;margin-left:auto;margin-right:auto}
+}
 </style>
 </head>
 <body>
@@ -100,7 +116,10 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   <div id="progress" class="progress" hidden><div class="bar"><i></i></div><span></span></div>
   <p id="msg" class="msg" aria-live="polite"></p>
 
-  <h2>Tempo</h2>
+  <div id="recbar" class="recbar" hidden></div>
+  <div class="cols"><div class="colA">
+  <div class="blk" data-k="tempo">
+  <h2 class="fold"><button type="button" class="foldbtn" aria-expanded="true">Tempo</button></h2>
   <section class="card" aria-label="Tempo">
     <div class="sl"><span>BPM</span><input type="range" id="bpm" min="40" max="240" value="120" disabled><b id="bpmv">—</b></div>
     <div class="row">
@@ -108,14 +127,18 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     </div>
     <p id="bpmhint" class="hint" hidden></p>
   </section>
+  </div>
 
-  <h2>Sons</h2>
+  <div class="blk" data-k="sons">
+  <h2 class="fold"><button type="button" class="foldbtn" aria-expanded="true">Sons</button></h2>
   <section class="card" aria-label="Sons des pistes">
     <div id="sounds" class="sounds"><p class="hint" style="margin:0">Connecte le FM-1 pour voir ses sons.</p></div>
     <p class="hint">Charger un son remplace le son de la piste, pas ses pas ni sa longueur, mais efface ses mouvements de potards enregistrés. Sur le FM-1, SAVE maintenu 0,7 s annule le dernier chargement. Rien n’est gardé tant que tu ne sauvegardes pas le projet.</p>
   </section>
+  </div>
 
-  <h2>Cercle rythmique</h2>
+  <div class="blk" data-k="cercle">
+  <h2 class="fold"><button type="button" class="foldbtn" aria-expanded="true">Cercle rythmique</button></h2>
   <section class="card" aria-label="Cercle rythmique">
     <div class="ringbox">
       <svg id="ring" class="ring" viewBox="0 0 200 200" role="img" aria-label="Rythme sur le cercle : touche un point pour l’ajouter ou l’enlever"></svg>
@@ -139,14 +162,22 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         <option value="j14a">Tom Johnson, contrebasse 1 (14 pas)</option>
         <option value="j14b">Tom Johnson, contrebasse 2 (14 pas)</option>
         <option value="j14c">Tom Johnson, contrebasse 3 (14 pas)</option>
+        <option value="l3a">Lascabettes, 3 voix : x . x . x . . . . (9 pas)</option>
+        <option value="l3b">Lascabettes, 3 voix : x . . . x x . . . (9 pas)</option>
         <option value="mine">le mien (touche le cercle)</option>
       </select></label>
-      <div class="row"><button id="trand">Motif au hasard</button></div>
+      <div class="row">
+        <label class="f">Voix<select id="tvoices"><option value="2">2 voix</option><option value="3">3 voix</option></select></label>
+        <button id="trand" style="align-self:end">Motif au hasard</button>
+      </div>
       <label class="f" style="margin-top:8px">Suite de notes<select id="tseq">
         <option value="lasc">décalée (Lascabettes) : peut ne pas se répéter</option>
         <option value="john">à l’entrée (Tom Johnson) : moitié répétée</option>
       </select></label>
-      <p class="hint">Voix 1 : points pleins, voix 2 : points creux ; le chiffre est la note jouée (1 = la plus grave). Toucher un pas l’échange avec celui d’en face : les deux voix se complètent toujours.</p>
+      <div class="sl"><span>Vél. 1</span><input type="range" id="tv1" min="1" max="127" value="110"><b id="tv1v">110</b></div>
+      <div class="sl"><span>Vél. 2</span><input type="range" id="tv2" min="1" max="127" value="70"><b id="tv2v">70</b></div>
+      <div class="sl" id="tv3box" hidden><span>Vél. 3</span><input type="range" id="tv3" min="1" max="127" value="45"><b id="tv3v">45</b></div>
+      <p class="hint">Voix 1 : points pleins, voix 2 : points creux, voix 3 : points gris ; le chiffre est la note jouée (1 = la plus grave). Toucher un pas y déplace le coup de sa voix : les voix se complètent toujours.</p>
     </div>
     <p id="g-free" class="hint" hidden>Touche le cercle pour ajouter ou enlever un coup. Changer le nombre de pas garde la forme.</p>
     <div class="sl"><span>Rotation</span><input type="range" id="er" min="0" max="15" value="0"><b id="erv">0</b></div>
@@ -157,6 +188,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     <div class="row">
       <label class="f" id="elanebox">Voie<select id="elane"></select></label>
       <label class="f" id="elane2box" hidden>Voie 2<select id="elane2"></select></label>
+      <label class="f" id="elane3box" hidden>Voie 3<select id="elane3"></select></label>
       <label class="f" id="enotebox" hidden><span id="enotelab">Note</span><span class="pair"><select id="enoten"></select><select id="enoteo"></select></span></label>
     </div>
     <div class="row" id="tscalebox" hidden>
@@ -167,32 +199,58 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       </select></label>
     </div>
     <p id="tnotes" class="desc" hidden></p>
+    <div class="row" id="durbox" hidden>
+      <label class="f">Durée des notes<select id="edur">
+        <option value="step">un pas</option><option value="half">moitié de l’écart</option><option value="tie">liée jusqu’à la suivante</option>
+      </select></label>
+      <label class="f">Chaque pas du cercle<select id="estr">
+        <option value="1">= 1 pas</option><option value="2">= 2 pas</option><option value="3">= 3 pas</option><option value="4">= 4 pas</option><option value="8">= 8 pas</option>
+      </select></label>
+    </div>
+    <p id="durhint" class="desc" hidden></p>
     <div class="row">
       <button id="ewrite" class="primary" disabled>Écrire sur la piste</button>
       <button id="eundo" disabled>Annuler</button>
+      <button id="eclear" disabled>Effacer la piste</button>
     </div>
+    <label class="check"><input type="checkbox" id="fast" checked> Écriture rapide : ne relit pas les pas déjà connus</label>
+    <div class="row" style="margin-top:10px">
+      <button id="mkeep">Garder ce motif</button>
+      <label class="f"><select id="mlib" aria-label="Mes motifs"><option value="">Mes motifs (0)</option></select></label>
+    </div>
+    <div class="row" id="mlibrow" hidden><button id="mdel">Supprimer ce motif</button></div>
     <p class="hint">Écrit dans la musique en cours (pas dans A à D) et règle la longueur de la piste sur le nombre de pas. Une voie de batterie garde les autres voies ; une note remplace les pas existants de la piste. « Annuler » remet la piste comme avant.</p>
   </section>
+  </div>
 
-  <h2>Pavé de jeu</h2>
+  </div><div class="colB">
+  <div class="blk" data-k="pave">
+  <h2 class="fold"><button type="button" class="foldbtn" aria-expanded="true">Pavé de jeu</button></h2>
   <section class="card" aria-label="Pavé XY">
     <label class="f">Piste<select id="xtrack"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
     <label class="f" style="margin-top:10px">Horizontal (X)<select id="xparam"></select></label>
     <p id="xdesc" class="desc"></p>
     <label class="f" style="margin-top:6px">Vertical (Y)<select id="yparam"></select></label>
     <p id="ydesc" class="desc"></p>
+    <p id="padrec" class="recline" hidden></p>
     <div id="pad" class="pad off" style="margin-top:12px" aria-label="Pavé XY"><div id="puck" class="puck"></div></div>
     <div class="axis"><span id="xv">X —</span><span id="yv">Y —</span></div>
     <label class="check"><input type="checkbox" id="spring"> Revenir à la position de départ au relâché</label>
+    <p id="motinfo" class="desc" style="margin:8px 0 0">Automations : —</p>
+    <div class="row" style="margin-top:6px">
+      <button id="motoggle" disabled>Couper</button><button id="motclear" disabled>Effacer</button>
+    </div>
     <p class="hint">« ≈ » : sens déduit de l’abréviation, non vérifié. Choisir une piste la sélectionne aussi sur le FM-1. Les réglages changent le son de la musique en cours.</p>
   </section>
+  </div>
 
   <details>
     <summary>Journal</summary>
     <div class="row"><button id="copylog">Copier le journal</button><button id="disc">Déconnecter</button></div>
     <pre id="log"></pre>
   </details>
-  <p class="foot">FM-1 Lab 0.6 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  </div></div>
+  <p class="foot">FM-1 Lab 0.8 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -724,6 +782,8 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       this.snd = [[0, 0], [0, 3], [12, 1], [10, 0]];              /* moteur, preset de chaque piste */
       this.user = Array.from({ length: 96 }, (_, k) => (k === 0 ? [0, 'MY BASS', 1] : k === 9 ? [8, 'DRONE', 3] : null));
       this.loads = [];
+      this.armed = [false, false, false, false];
+      this.mot = [{ on: true, ev: [[0, 100, 40], [4, 100, 90]] }, { on: false, ev: [] }, { on: false, ev: [] }, { on: false, ev: [] }];
     }
     gdescOf(id) {
       const T = { 0: ['BPM', 0, 40, 240, 120], 1: ['SWG', 1, 0, 100, 0], 2: ['CLK', 8, 0, 2, 0] };
@@ -820,7 +880,14 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       }
       if (cmd === 27) {                                  /* TRACK */
         if (n === 1) { if (a[0] > 3) return null; this.sel = a[0]; }
-        return [this.sel, 4, ...this.tracks.flatMap((t, k) => [this.snd[k][0], this.snd[k][1], ...v14(t.p[0]), 0, 0])];
+        return [this.sel, 4, ...this.tracks.flatMap((t, k) => [this.snd[k][0], this.snd[k][1], ...v14(t.p[0]), 0, this.armed[k] ? 1 : 0])];
+      }
+      if (cmd === 64) {                                  /* MOTION : requête, marche/arrêt, effacement */
+        const m = this.mot[a[0]]; if (!m) return null;
+        if (n === 3 && a[1] === 1) m.on = !!a[2];
+        else if (n === 2 && a[1] === 2) { m.ev = []; m.on = false; }
+        else if (n !== 1) return [a[0], 1, m.on ? 1 : 0, m.ev.length, 64];
+        return [a[0], 0, m.on ? 1 : 0, m.ev.length, 64, ...m.ev.flatMap((e) => [e[0], e[1], ...v14(e[2])])];
       }
       if (cmd === 10) {                                  /* NAMES : moteurs du simulateur */
         const cnt = [17, 0, 7, 6, 0, 6, 9, 7, 0, 10, 18, 0, 15, 0, 10, 0][a[0]];
@@ -1047,7 +1114,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   async function trackInfo(link) {                     /* TRACK sans argument : moteur et preset de chaque piste */
     const a = await link.request(C.TRACK, [], { timeout: 1500, retries: 1 });
     const n = a[1], out = [];
-    for (let t = 0, o = 2; t < n && o + 5 < a.length; t++, o += 6) out.push({ engine: a[o], preset: a[o + 1] });
+    for (let t = 0, o = 2; t < n && o + 5 < a.length; t++, o += 6) out.push({ engine: a[o], preset: a[o + 1], mute: !!a[o + 4], armed: !!a[o + 5] });
     return { sel: a[0], tracks: out };
   }
   /* catégories des presets d'usine : table de src/category.c d'Araminta (v4.9), une lettre par preset, dans l'ordre */
@@ -1167,30 +1234,64 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
      motif A autocomplémentaire : son complément est A décalé d'une demi-boucle, donc A ⊕ {0, n/2} = Zn.
      Les deux voix jouent la même série de notes 1..m, en montant. « john » : la voix 2 commence à son entrée
      (suite répétée) ; « lasc » : elle commence à son premier coup dans la boucle (suite qui peut ne pas se répéter). */
-  function isSelfComp(pat) {
-    const n = pat.length; if (n % 2 || !n) return false;
-    for (let i = 0; i < n / 2; i++) if (!!pat[i] === !!pat[i + n / 2]) return false;
+  /* V voix (2 ou 3) décalées de n/V : le motif pave si chaque classe {i, i + n/V, …} a exactement un coup.
+     Lascabettes : chaque voix prend ses notes dans l'ordre du cycle ; Johnson : dans l'ordre de son entrée. */
+  function isTile(pat, V = 2) {
+    const n = pat.length; if (!n || n % V) return false;
+    const h = n / V;
+    for (let i = 0; i < h; i++) { let c = 0; for (let k = 0; k < V; k++) if (pat[i + k * h]) c++; if (c !== 1) return false; }
     return true;
   }
-  function tileVoices(pat) {
-    const n = pat.length, a = onsets(pat);
-    return { v1: a, v2: a.map((p) => (p + n / 2) % n) };
+  const isSelfComp = (pat) => isTile(pat, 2);
+  function tileVoices(pat, V = 2) {
+    const n = pat.length, a = onsets(pat), out = [];
+    for (let k = 0; k < V; k++) out.push(a.map((p) => (p + k * n / V) % n));
+    return out;
   }
-  function tileSeq(pat, mode) {
-    const n = pat.length, { v1, v2 } = tileVoices(pat), seq = new Array(n).fill(0);
-    v1.forEach((p, j) => { seq[p] = j + 1; });
-    (mode === 'john' ? v2 : v2.slice().sort((x, y) => x - y)).forEach((p, j) => { seq[p] = j + 1; });
+  function tileSeq(pat, mode, V = 2) {
+    const n = pat.length, seq = new Array(n).fill(0);
+    tileVoices(pat, V).forEach((v, k) => (mode === 'john' || k === 0 ? v : v.slice().sort((x, y) => x - y)).forEach((p, j) => { seq[p] = j + 1; }));
     return seq;
+  }
+  function voiceOf(pat, V = 2) {                       /* numéro de voix (0..V-1) de chaque pas */
+    const n = pat.length, h = n / V, out = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) for (let k = 0; k < V; k++) if (pat[((i - k * h) % n + n) % n]) out[i] = k;
+    return out;
+  }
+  function tileToggle(pat, j, V = 2) {                 /* déplace le coup de la classe de j sur j : le pavage reste valide */
+    const n = pat.length, h = n / V, p = pat.slice();
+    for (let k = 0; k < V; k++) p[(j % h) + k * h] = false;
+    p[j] = true; return p;
   }
   function period(seq) {                               /* plus petite période (n si la suite ne se répète pas) */
     const n = seq.length;
     for (let d = 1; d < n; d++) if (n % d === 0 && seq.every((v, i) => v === seq[(i + d) % n])) return d;
     return n;
   }
-  function randomSelfComp(n, rnd = Math.random) {
-    const p = new Array(n).fill(false);
-    for (let i = 0; i < n / 2; i++) { const first = i === 0 ? true : rnd() < 0.5; p[i] = first; p[i + n / 2] = !first; }
+  function randomTile(n, V = 2, rnd = Math.random) {
+    const p = new Array(n).fill(false), h = n / V;
+    for (let i = 0; i < h; i++) p[i + (i === 0 ? 0 : Math.floor(rnd() * V)) * h] = true;
     return p;
+  }
+  const randomSelfComp = (n, rnd) => randomTile(n, 2, rnd);
+  /* durée des notes : à partir des attaques (positions sur N pas), rend pour chaque pas 'on', 'tie' ou 'rest'.
+     mode 'step' : un pas ; 'half' : la moitié de l'écart jusqu'à l'attaque suivante ; 'tie' : tout l'écart.
+     La liaison ne passe pas la fin de la boucle (je ne sais pas si Araminta lie d'un tour à l'autre). */
+  function holdPlan(on, mode) {
+    const N = on.length, out = on.map((x) => (x ? 'on' : 'rest'));
+    if (mode === 'step') return out;
+    const idx = on.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
+    idx.forEach((o, k) => {
+      const next = k + 1 < idx.length ? idx[k + 1] : N;  /* pas de liaison au-delà de la boucle */
+      const gap = next - o, hold = mode === 'tie' ? gap : Math.max(1, Math.round(gap / 2));
+      for (let j = o + 1; j < o + hold && j < N; j++) out[j] = 'tie';
+    });
+    return out;
+  }
+  /* automations (MOTION 64) : requête, lecture marche/arrêt, effacement */
+  async function motion(link, t, op) {
+    const a = await link.request(64, op == null ? [t] : [t, ...op], { timeout: 2000, retries: op == null ? 1 : 0, match: (x) => x[0] === t });
+    return { rc: a[1], on: !!a[2], count: a[3], max: a[4] };
   }
   const SCALES = { maj: [0, 2, 4, 5, 7, 9, 11], min: [0, 2, 3, 5, 7, 8, 10], pmaj: [0, 2, 4, 7, 9], pmin: [0, 3, 5, 7, 10],
     chrom: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], tons: [0, 2, 4, 6, 8, 10] };
@@ -1250,7 +1351,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   const rotate = (pat, r) => { const n = pat.length, out = new Array(n); for (let i = 0; i < n; i++) out[(i + r) % n] = pat[i]; return out; };
 
-  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal, names, upList, preset, upLoad, trackInfo, isSelfComp, tileVoices, tileSeq, period, randomSelfComp, scaleNotes, presetCat, CATS, paramInfo,
+  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal, names, upList, preset, upLoad, trackInfo, isTile, isSelfComp, tileVoices, tileSeq, voiceOf, tileToggle, period, randomTile, randomSelfComp, holdPlan, motion, scaleNotes, presetCat, CATS, paramInfo,
     euclid, laneStep, noteStep, emptyStep, sameStep };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
@@ -1259,7 +1360,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.6';
+  const VERSION = '0.8';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -1325,7 +1426,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     try {
       if (state.link) state.link.close();
       state.inPort = i; state.outPort = o; state.link = new AP.Link(i, o, log);
-      state.info = await AP.info(state.link);
+      state.info = await AP.info(state.link); state.cache = [];
       log(`INFO : ${state.info.version}, ${state.info.pCount} paramètres, ${state.info.nstep} pas`);
       say(`Connecté${state.demo ? ' (démo)' : ''} : ${state.info.version}.`, 'ok');
       render();
@@ -1411,13 +1512,18 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   const R = { gen: 'euclid', free: null, tile: null };
   function lanesUI() {
     const o = LAB.LANES.map((l, i) => `<option value="${i}">${l}</option>`).join('');
-    $('elane').innerHTML = o; $('elane2').innerHTML = o; $('elane2').value = '3';     /* KICK + HAT CL par défaut */
+    $('elane').innerHTML = o; $('elane2').innerHTML = o; $('elane3').innerHTML = o;
+    $('elane2').value = '3'; $('elane3').value = '6';                                 /* KICK + HAT CL (+ RIM) par défaut */
   }
   /* ---------- pavage (0.6) ---------- */
-  const MOTIFS = { a8: [8, [0, 1, 3, 6]], j14a: [14, [0, 2, 4, 5, 6, 8, 10]], j14b: [14, [0, 1, 3, 5, 6, 9, 11]], j14c: [14, [0, 1, 4, 5, 9, 10, 13]] };
+  const MOTIFS = { a8: [8, [0, 1, 3, 6]], j14a: [14, [0, 2, 4, 5, 6, 8, 10]], j14b: [14, [0, 1, 3, 5, 6, 9, 11]], j14c: [14, [0, 1, 4, 5, 9, 10, 13]],
+    l3a: [9, [0, 2, 4], 3], l3b: [9, [0, 4, 5], 3] };
+  const NV = () => +$('tvoices').value;
+  function enStep(V) { $('en').step = String(V); $('en').min = String(V > 1 ? 2 * V : 2); }
   function setMotif(key) {
     const m = MOTIFS[key]; if (!m) return;
     const p = new Array(m[0]).fill(false); m[1].forEach((i) => { p[i] = true; });
+    $('tvoices').value = String(m[2] || 2); enStep(R.gen === 'tile' ? m[2] || 2 : 1);
     R.tile = p; $('en').value = String(m[0]); $('er').value = '0';
   }
   const tileNotes = (m) => LAB.scaleNotes(noteVal(), $('tscale').value, m);
@@ -1427,10 +1533,15 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     $('emode').options[1].textContent = tile ? 'des notes' : 'une note';
     $('elanebox').hidden = !lane; $('enotebox').hidden = lane;
     $('elane2box').hidden = !(tile && lane);
+    $('elane3box').hidden = !(tile && lane && NV() === 3); $('tv3box').hidden = NV() !== 3;
+    $('durbox').hidden = false; $('edur').parentElement.hidden = lane;
+    const N = +$('en').value * +$('estr').value, max = (state.info && state.info.nstep) || 64;
+    $('durhint').hidden = +$('estr').value === 1 && N <= max;
+    $('durhint').textContent = N > max ? `${N} pas : c’est plus que les ${max} pas d’une piste. Réduis le nombre de pas ou l’étirement.` : `La piste fera ${N} pas (${$('en').value} × ${$('estr').value}).`;
     $('elanebox').firstChild.textContent = tile ? 'Voie 1' : 'Voie';
     $('enotelab').textContent = tile ? 'Note la plus grave (1)' : 'Note';
     $('tscalebox').hidden = !(tile && !lane); $('tnotes').hidden = !(tile && !lane);
-    $('en').step = tile ? '2' : '1'; $('en').min = tile ? '4' : '2';
+    $('en').step = tile ? String(NV()) : '1'; $('en').min = tile ? String(2 * NV()) : '2';
   }
   function polyUI() {
     const n = +$('en').value, opts = '<option value="0">aucun</option>' + LAB.divisors(n).map((v) => `<option value="${v}">${v} côtés</option>`).join('');
@@ -1441,7 +1552,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     const n = +$('en').value;
     if (R.gen === 'euclid') return LAB.euclid(Math.min(+$('ek').value, n), n, 0);
     if (R.gen === 'tile') {
-      if (!R.tile || R.tile.length !== n) { R.tile = LAB.randomSelfComp(n); $('tmot').value = 'mine'; }
+      if (!R.tile || R.tile.length !== n || !LAB.isTile(R.tile, NV())) { R.tile = LAB.randomTile(n, NV()); $('tmot').value = 'mine'; }
       return R.tile;
     }
     if (R.gen === 'poly') return LAB.polygons(n, [{ v: +$('pa').value, off: 0 }, { v: +$('pb').value, off: +$('pbo').value % n }]).pat;
@@ -1450,17 +1561,20 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   const current = () => LAB.rotate(base(), Math.min(+$('er').value, +$('en').value - 1));
   function drawTile(n) {
-    const pat = current(), { v1, v2 } = LAB.tileVoices(pat), seq = LAB.tileSeq(pat, $('tseq').value), per = LAB.period(seq), RR = 72;
+    const V = NV(), pat = current(), voices = LAB.tileVoices(pat, V), vo = LAB.voiceOf(pat, V), seq = LAB.tileSeq(pat, $('tseq').value, V), per = LAB.period(seq), RR = 72;
+    const v1 = voices[0];
     const pt = (i, r = RR) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]; };
     const poly = (list, attrs) => (list.length > 1 ? `<polygon points="${list.slice().sort((a, b) => a - b).map((i) => pt(i).map((v) => v.toFixed(1)).join(',')).join(' ')}" ${attrs}/>` : '');
     let svg = `<circle cx="100" cy="100" r="${RR}" fill="none" stroke="#2c2c2a"/>`;
-    svg += poly(v2, 'fill="none" stroke="#92928c" stroke-width="1.2" stroke-dasharray="3 3"');
+    if (V === 3) svg += poly(voices[2], 'fill="none" stroke="#6d6d68" stroke-width="1" stroke-dasharray="1 3"');
+    svg += poly(voices[1], 'fill="none" stroke="#92928c" stroke-width="1.2" stroke-dasharray="3 3"');
     svg += poly(v1, 'fill="rgba(241,241,238,.08)" stroke="#f1f1ee" stroke-width="1.5"');
     const fs = n > 24 ? 7 : 10;
     for (let i = 0; i < n; i++) {
-      const [x, y] = pt(i), [tx, ty] = pt(i, RR + (n > 24 ? 13 : 17)), one = !!pat[i];
+      const [x, y] = pt(i), [tx, ty] = pt(i, RR + (n > 24 ? 13 : 17)), one = vo[i] === 0;
       svg += one ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="#f1f1ee"/>`
-        : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="#000" stroke="#c9c9c4" stroke-width="1.6"/>`;
+        : vo[i] === 1 ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="#000" stroke="#c9c9c4" stroke-width="1.6"/>`
+        : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.4" fill="#77776f"/>`;
       svg += `<text x="${tx.toFixed(1)}" y="${(ty + fs * 0.36).toFixed(1)}" font-size="${fs}" text-anchor="middle" fill="${one ? '#f1f1ee' : '#a4a49e'}" font-family="DotGothic16, monospace">${seq[i]}</text>`;
     }
     $('ring').innerHTML = svg;
@@ -1468,13 +1582,14 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     const notes = tileNotes(v1.length);
     $('tnotes').textContent = 'Notes : ' + notes.map((v, k) => `${k + 1} = ${noteName(v)}`).join(', ');
     const cell = (label, value, title) => `<div title="${title}"><small>${label}</small><b>${value}</b></div>`;
-    $('metrics').innerHTML = cell('Voix', `2 × ${v1.length}/${n}`, 'deux voix de même motif, qui se complètent') +
+    for (const k of [1, 2, 3]) $('tv' + k + 'v').textContent = $('tv' + k).value;
+    $('metrics').innerHTML = cell('Voix', `${V} × ${v1.length}/${n}`, 'voix de même motif, qui se complètent') +
       cell('Notes', String(v1.length), 'chaque voix joue la même série de notes, en montant') +
       cell('Se répète ?', per === n ? 'non' : `oui, tous les ${per} pas`, 'la suite de notes se répète-t-elle dans la boucle ?') +
       cell('Motif', pat.map((x) => (x ? 'x' : '.')).join('').slice(0, 16) + (n > 16 ? '…' : ''), 'voix 1 ; la voix 2 joue les points');
   }
   function drawRing() {
-    if (R.gen === 'tile' && +$('en').value % 2) $('en').value = String(Math.min(64, +$('en').value + 1));
+    if (R.gen === 'tile' && +$('en').value % NV()) { const V = NV(), v = +$('en').value; $('en').value = String(Math.min(64 - (64 % V), Math.max(2 * V, Math.ceil(v / V) * V))); }
     const n = +$('en').value;
     $('ek').max = String(n); $('er').max = String(n - 1); $('pbo').max = String(n - 1);
     for (const [a, b] of [['ek', 'ekv'], ['en', 'env'], ['er', 'erv'], ['pbo', 'pbov']]) $(b).textContent = Math.min(+$(a).value, +$(a).max);
@@ -1508,8 +1623,8 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     const i = ((Math.round((Math.atan2(y, x) + Math.PI / 2) / (2 * Math.PI) * n) % n) + n) % n;
     const j = ((i - rot) % n + n) % n;                                  // la rotation s'applique par-dessus
     if (R.gen === 'tile') {                                             /* pavage : échange le pas avec celui d'en face */
-      if (n % 2) return;
-      const h = (j + n / 2) % n; R.tile[j] = !R.tile[j]; R.tile[h] = !R.tile[h];
+      if (n % NV()) return;
+      R.tile = LAB.tileToggle(R.tile, j, NV());
       $('tmot').value = 'mine'; drawRing(); return;
     }
     if (R.gen !== 'free') { R.free = base().slice(); R.gen = 'free'; }
@@ -1526,54 +1641,113 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     if (R.gen !== 'tile') { $('en').step = '1'; $('en').min = '2'; }
     drawRing();
   });
+  /* pas connus (lus ou écrits) par piste : l'écriture rapide ne les relit pas (0.8) ; oubliés si la piste est armée */
+  state.cache = [];
+  async function stepAt(t, i) {
+    const c = state.cache[t] || (state.cache[t] = []);
+    if ($('fast').checked && c[i]) return c[i];
+    return (c[i] = await LAB.getStep(state.link, t, i));
+  }
+  async function putStep(t, i, st) {
+    const back = await LAB.setStep(state.link, t, i, st);
+    (state.cache[t] || (state.cache[t] = []))[i] = back;
+    return back;
+  }
   async function writeEuclid() {
     const t = +$('etrack').value, n = +$('en').value, pat = current(), k = pat.filter(Boolean).length;
     const lane = $('emode').value === 'lane', l = +$('elane').value, note = noteVal();
-    const tile = R.gen === 'tile', l2 = +$('elane2').value;
-    let seq = null, tv = null, tnotes = null;
+    const tile = R.gen === 'tile', V = tile ? NV() : 1, lanes = [l, +$('elane2').value, +$('elane3').value].slice(0, V);
+    const str = +$('estr').value, N = n * str, max = state.info.nstep || 64, dur = lane ? 'step' : $('edur').value;
+    if (N > max) { say(`${N} pas, c’est plus que les ${max} pas d’une piste : réduis le nombre de pas ou l’étirement.`, 'warn'); return; }
+    let seq = null, vo = null, tnotes = null;
     if (tile) {
-      if (!LAB.isSelfComp(pat)) { say('Ce motif ne se complète pas avec lui-même : choisis un nombre de pas pair.', 'warn'); return; }
-      if (lane && l === l2) { say('Choisis deux voies différentes pour les deux voix.', 'warn'); return; }
-      seq = LAB.tileSeq(pat, $('tseq').value); tv = new Set(LAB.tileVoices(pat).v2); tnotes = tileNotes(LAB.tileVoices(pat).v1.length);
+      if (!LAB.isTile(pat, V)) { say(`Ce motif ne pave pas le cycle à ${V} voix : le nombre de pas doit être un multiple de ${V}.`, 'warn'); return; }
+      if (lane && new Set(lanes).size !== V) { say('Choisis une voie différente pour chaque voix.', 'warn'); return; }
+      seq = LAB.tileSeq(pat, $('tseq').value, V); vo = LAB.voiceOf(pat, V); tnotes = tileNotes(LAB.tileVoices(pat, V)[0].length);
     }
-    const old = [], undo = { t, steps: [], len: null };
-    for (let i = 0; i < n; i++) { old.push(await LAB.getStep(state.link, t, i)); prog('Lecture des pas', i + 1, 2 * n); }
+    const vel = (i) => (tile ? +$('tv' + (vo[i] + 1)).value : 100);
+    const at = (j) => (j % str === 0 ? j / str : -1);                    /* pas du cercle joué au pas j du séquenceur */
+    const plan = lane ? null : LAB.holdPlan(Array.from({ length: N }, (_, j) => at(j) >= 0 && (tile || !!pat[at(j)])), dur);   /* pavage : chaque pas du cercle est une attaque */
+    function want(j, old) {
+      const i = at(j);
+      if (lane) {
+        if (!tile) return LAB.laneStep(old, l, i >= 0 && pat[i]);
+        let st = old;
+        lanes.forEach((ln, v) => { st = LAB.laneStep(st, ln, i >= 0 && vo[i] === v); });
+        if (i >= 0 && st.time === 0 && st.hit) st.vel = vel(i);
+        return st;
+      }
+      if (plan[j] === 'on') return LAB.noteStep(old, true, tile ? tnotes[seq[i] - 1] : note, vel(i));
+      if (plan[j] === 'tie') return Object.assign(LAB.emptyStep(), { time: 1 });
+      return LAB.noteStep(old, false, note, 100);
+    }
+    const undo = { t, steps: [], len: null };
     state.undo = undo;                                  /* annulable même si l'écriture s'interrompt en route */
     let ignored = 0;
-    for (let i = 0; i < n; i++) {
-      const ns = tile
-        ? (lane ? LAB.laneStep(LAB.laneStep(old[i], l, !!pat[i]), l2, tv.has(i)) : LAB.noteStep(old[i], true, tnotes[seq[i] - 1], 100))
-        : lane ? LAB.laneStep(old[i], l, pat[i]) : LAB.noteStep(old[i], pat[i], note, 100);
-      if (!LAB.sameStep(ns, old[i])) {
-        undo.steps.push([i, old[i]]);                   /* noté avant l'envoi : une réponse perdue reste annulable */
-        const back = await LAB.setStep(state.link, t, i, ns);
+    for (let j = 0; j < N; j++) {
+      const old = await stepAt(t, j), ns = want(j, old);
+      if (!LAB.sameStep(ns, old)) {
+        undo.steps.push([j, old]);                      /* noté avant l'envoi : une réponse perdue reste annulable */
+        const back = await putStep(t, j, ns);
         if (!LAB.sameStep(back, ns)) ignored++;
       }
-      prog('Écriture', n + i + 1, 2 * n);
+      prog('Écriture', j + 1, N);
     }
     let lenOk = true;
     if (state.lenId != null) {
       undo.len = await LAB.getParam(state.link, t, state.lenId);
-      lenOk = (await LAB.setParam(state.link, t, state.lenId, n)) === n;
+      lenOk = (await LAB.setParam(state.link, t, state.lenId, N)) === N;
     }
     if (ignored || !lenOk) {
+      delete state.cache[t];
       log(`écriture : ${ignored} pas refusés, LEN ${lenOk ? 'ok' : 'refusée'}`);
       say(`Le FM-1 a ignoré ${ignored ? ignored + ' pas' : ''}${ignored && !lenOk ? ' et ' : ''}${lenOk ? '' : 'la longueur'} : un morceau (SONG) est-il en lecture ? Arrête-le et réessaie.`, 'warn');
       return;
     }
+    const extra = `${str > 1 ? `, chaque pas × ${str}` : ''}${!lane && dur !== 'step' ? `, notes ${dur === 'tie' ? 'liées' : 'à moitié liées'}` : ''}`;
     if (tile) {
-      const what = lane ? `${LAB.LANES[l]} + ${LAB.LANES[l2]}` : `notes ${seq.join('')} (${tnotes.map(noteName).join(' ')})`;
-      log(`pavage ${pat.map((x) => (x ? 'x' : '.')).join('')}, suite ${$('tseq').value === 'lasc' ? 'décalée' : 'Johnson'} sur la piste ${t + 1} : ${what}, ${undo.steps.length} pas modifiés, LEN ${undo.len} → ${n}`);
-      say(`Pavage écrit sur la piste ${t + 1} (${n} pas${lane ? `, ${LAB.LANES[l]} et ${LAB.LANES[l2]}` : `, suite ${seq.join('')}`}). Rien n’est sauvegardé tant que tu ne sauvegardes pas sur le FM-1.`, 'ok');
+      const what = lane ? lanes.map((x) => LAB.LANES[x]).join(' + ') : `notes ${seq.join('')} (${tnotes.map(noteName).join(' ')})`;
+      log(`pavage ${V} voix ${pat.map((x) => (x ? 'x' : '.')).join('')}, suite ${$('tseq').value === 'lasc' ? 'décalée' : 'Johnson'} sur la piste ${t + 1} : ${what}${extra}, ${undo.steps.length} pas modifiés, LEN ${undo.len} → ${N}`);
+      say(`Pavage écrit sur la piste ${t + 1} (${N} pas${lane ? `, ${lanes.map((x) => LAB.LANES[x]).join(', ')}` : `, suite ${seq.join('')}`}${extra}). Rien n’est sauvegardé tant que tu ne sauvegardes pas sur le FM-1.`, 'ok');
       return;
     }
-    log(`rythme ${pat.map((x) => (x ? 'x' : '.')).join('')} sur la piste ${t + 1} : ${undo.steps.length} pas modifiés, LEN ${undo.len} → ${n}`);
-    say(`${k} coups sur ${n} pas écrits sur la piste ${t + 1}${lane ? ` (${LAB.LANES[l]})` : ` (note ${noteName(note)})`}. Rien n’est sauvegardé tant que tu ne sauvegardes pas sur le FM-1.`, 'ok');
+    log(`rythme ${pat.map((x) => (x ? 'x' : '.')).join('')} sur la piste ${t + 1}${extra} : ${undo.steps.length} pas modifiés, LEN ${undo.len} → ${N}`);
+    say(`${k} coups sur ${n} pas écrits sur la piste ${t + 1}${lane ? ` (${LAB.LANES[l]})` : ` (note ${noteName(note)})`}${extra}. Rien n’est sauvegardé tant que tu ne sauvegardes pas sur le FM-1.`, 'ok');
   }
+  /* effacer tous les pas de la piste (0.7) : seuls les pas non vides sont réécrits ; « Annuler » les rétablit */
+  async function clearTrack() {
+    const t = +$('etrack').value, N = state.info.nstep || 64, empty = LAB.emptyStep();
+    const undo = { t, steps: [], len: null };
+    state.undo = undo;
+    let ignored = 0;
+    for (let i = 0; i < N; i++) {
+      const old = await stepAt(t, i);
+      if (!LAB.sameStep(old, empty)) {
+        undo.steps.push([i, old]);
+        const back = await putStep(t, i, LAB.emptyStep());
+        if (!LAB.sameStep(back, empty)) ignored++;
+      }
+      prog('Effacement', i + 1, N);
+    }
+    if (!undo.steps.length) state.undo = null;
+    log(`effacement de la piste ${t + 1} : ${undo.steps.length} pas vidés sur ${N}${ignored ? `, ${ignored} refusés` : ''}`);
+    if (ignored) { say(`Le FM-1 a ignoré ${ignored} pas : un morceau (SONG) est-il en lecture ? Arrête-le et réessaie.`, 'warn'); return; }
+    say(undo.steps.length ? `Piste ${t + 1} vidée (${undo.steps.length} pas). « Annuler » les remet.` : `La piste ${t + 1} était déjà vide.`, 'ok');
+  }
+  let clearArm = null;                                    /* deux touchers : « Effacer » puis « Confirmer » */
+  $('eclear').addEventListener('click', () => {
+    if (!clearArm) {
+      $('eclear').textContent = `Confirmer (piste ${+$('etrack').value + 1})`; $('eclear').classList.add('warn');
+      clearArm = setTimeout(() => { clearArm = null; $('eclear').textContent = 'Effacer la piste'; $('eclear').classList.remove('warn'); }, 3000);
+      return;
+    }
+    clearTimeout(clearArm); clearArm = null; $('eclear').textContent = 'Effacer la piste'; $('eclear').classList.remove('warn');
+    run(clearTrack);
+  });
   async function undoEuclid() {
     const u = state.undo; if (!u) return;
     let i = 0;
-    for (const [idx, s] of u.steps) { await LAB.setStep(state.link, u.t, idx, s); prog('Annulation', ++i, u.steps.length + 1); }
+    for (const [idx, s] of u.steps) { await putStep(u.t, idx, s); prog('Annulation', ++i, u.steps.length + 1); }
     if (u.len != null && state.lenId != null) await LAB.setParam(state.link, u.t, state.lenId, u.len);
     state.undo = null;
     log(`annulation : ${u.steps.length} pas rétablis sur la piste ${u.t + 1}`);
@@ -1788,6 +1962,9 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     $('demo').hidden = !state.demo;
     $('ewrite').disabled = !ok || state.busy;
     $('eundo').disabled = !ok || state.busy || !state.undo;
+    $('eclear').disabled = !ok || state.busy;
+    $('motoggle').disabled = !ok || state.busy || !MO.info || MO.t !== state.ptrack || !MO.info.count;
+    $('motclear').disabled = !ok || state.busy || !MO.info || MO.t !== state.ptrack || !MO.info.count;
     $('connect').disabled = state.busy;
     for (const id of ['xtrack', 'xparam', 'yparam']) $(id).disabled = !ok || state.busy;
     for (let t = 0; t < 4; t++) if ($('snd' + t)) $('snd' + t).disabled = !ok || state.busy;
@@ -1804,8 +1981,13 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   $('en').addEventListener('input', () => { polyUI(); drawRing(); });
   $('emode').addEventListener('change', drawRing);
   $('tmot').addEventListener('change', () => { if ($('tmot').value !== 'mine') setMotif($('tmot').value); drawRing(); });
-  $('trand').addEventListener('click', () => { R.tile = LAB.randomSelfComp(+$('en').value); $('tmot').value = 'mine'; drawRing(); });
-  for (const id of ['tseq', 'tscale', 'enoten', 'enoteo']) $(id).addEventListener('change', drawRing);
+  $('trand').addEventListener('click', () => { R.tile = LAB.randomTile(+$('en').value, NV()); $('tmot').value = 'mine'; drawRing(); });
+  $('tvoices').addEventListener('change', () => {                       /* 2 ↔ 3 voix : nombre de pas multiple du nombre de voix */
+    const V = NV(); $('en').step = String(V); $('en').min = String(2 * V);
+    $('en').value = String(V === 3 ? 9 : 8); R.tile = null; $('tmot').value = 'mine'; drawRing();
+  });
+  for (const id of ['tseq', 'tscale', 'enoten', 'enoteo', 'edur', 'estr']) $(id).addEventListener('change', drawRing);
+  for (const id of ['tv1', 'tv2', 'tv3']) $(id).addEventListener('input', () => { $(id + 'v').textContent = $(id).value; });
   $('ewrite').addEventListener('click', () => run(writeEuclid));
   $('eundo').addEventListener('click', () => run(undoEuclid));
   $('xtrack').addEventListener('change', () => run(() => loadParams(+$('xtrack').value)));
@@ -1813,7 +1995,114 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   $('xparam').addEventListener('change', () => { describe(); run(async () => { await syncPuck(); axisLog(); }); });
   $('yparam').addEventListener('change', () => { describe(); run(async () => { await syncPuck(); axisLog(); }); });
 
-  lanesUI(); polyUI(); drawRing(); render();
+
+  /* ---------- motifs gardés (0.8) : réglages du cercle dans le navigateur, rappelés d'un toucher ---------- */
+  const MKEY = 'fm1-lab:motifs:v1';
+  const FIELDS = ['en', 'ek', 'er', 'pa', 'pb', 'pbo', 'tmot', 'tvoices', 'tseq', 'tv1', 'tv2', 'tv3', 'etrack', 'emode', 'elane', 'elane2', 'elane3', 'enoten', 'enoteo', 'tscale', 'edur', 'estr'];
+  const libGet = () => { try { return JSON.parse(localStorage.getItem(MKEY) || '[]'); } catch (e) { return []; } };
+  const libSet = (l) => { try { localStorage.setItem(MKEY, JSON.stringify(l)); return true; } catch (e) { return false; } };
+  function libUI(sel) {
+    const l = libGet();
+    $('mlib').innerHTML = `<option value="">Mes motifs (${l.length})</option>` + l.map((m, i) => `<option value="${i}">${esc(m.name)}</option>`).join('');
+    $('mlib').value = sel != null ? String(sel) : ''; $('mlibrow').hidden = $('mlib').value === '';
+  }
+  function motifName() {
+    const pat = current(), str = +$('estr').value, lane = $('emode').value === 'lane';
+    const g = { euclid: 'Euclidien', poly: 'Polygones', free: 'Libre', tile: `Pavage ${NV()} v.` }[R.gen];
+    const core = R.gen === 'tile' ? LAB.tileSeq(pat, $('tseq').value, NV()).join('') : pat.map((x) => (x ? 'x' : '.')).join('');
+    const what = lane ? (R.gen === 'tile' ? [ 'elane', 'elane2', 'elane3' ].slice(0, NV()).map((id) => LAB.LANES[+$(id).value]).join('+') : LAB.LANES[+$('elane').value])
+      : noteName(noteVal()) + (R.gen === 'tile' ? ' ' + $('tscale').selectedOptions[0].textContent.split(' ')[0] : '');
+    return `${g} · ${core.length > 18 ? core.slice(0, 18) + '…' : core} · ${what} · p${+$('etrack').value + 1}${str > 1 ? ' ×' + str : ''}`;
+  }
+  $('mkeep').addEventListener('click', () => {
+    const m = { name: motifName(), ts: Date.now(), gen: R.gen, free: R.free, tile: R.tile, v: {} };
+    for (const id of FIELDS) m.v[id] = $(id).value;
+    m.v.fast = $('fast').checked;
+    const l = libGet(); l.unshift(m); if (l.length > 60) l.length = 60;
+    if (!libSet(l)) { say('Impossible de garder le motif : le navigateur refuse le stockage.', 'warn'); return; }
+    libUI(0); log(`motif gardé : ${m.name}`); say('Motif gardé. Choisis-le dans « Mes motifs » pour le rappeler.', 'ok');
+  });
+  $('mlib').addEventListener('change', () => {
+    $('mlibrow').hidden = $('mlib').value === '';
+    if ($('mlib').value === '') return;
+    const m = libGet()[+$('mlib').value]; if (!m) return;
+    R.gen = m.gen; R.free = m.free; R.tile = m.tile;
+    if (m.v.tvoices != null) $('tvoices').value = m.v.tvoices;
+    enStep(R.gen === 'tile' ? NV() : 1);
+    for (const id of ['en', 'estr']) if (m.v[id] != null) $(id).value = m.v[id];
+    polyUI();
+    for (const id of FIELDS) if (m.v[id] != null) $(id).value = m.v[id];
+    drawRing(); log(`motif rappelé : ${m.name}`);
+    say('Motif rappelé sur le cercle : touche « Écrire sur la piste » pour l’envoyer.', 'ok');
+  });
+  let delArm = null;
+  $('mdel').addEventListener('click', () => {
+    if (!delArm) { $('mdel').textContent = 'Confirmer la suppression'; $('mdel').classList.add('warn'); delArm = setTimeout(() => { delArm = null; $('mdel').textContent = 'Supprimer ce motif'; $('mdel').classList.remove('warn'); }, 3000); return; }
+    clearTimeout(delArm); delArm = null; $('mdel').textContent = 'Supprimer ce motif'; $('mdel').classList.remove('warn');
+    const l = libGet(), i = +$('mlib').value; if (l[i]) { log(`motif supprimé : ${l[i].name}`); l.splice(i, 1); libSet(l); }
+    libUI();
+  });
+
+  /* ---------- témoin REC et automations (0.8) : TRACK (armed) et MOTION, relus toutes les 2,5 s au repos ---------- */
+  const MO = { info: null, t: null };
+  let polling = false;
+  async function poll() {
+    if (polling || !state.link || state.busy || state.linking || (gest && !gest.done) || pumpP || T.p) return;
+    polling = true;
+    try {
+      const ti = await LAB.trackInfo(state.link); S.cur = ti.tracks;
+      const armed = ti.tracks.map((x, k) => (x.armed ? k : -1)).filter((k) => k >= 0);
+      for (const k of armed) delete state.cache[k];                    /* une piste armée peut changer sous nos yeux */
+      showRec(armed);
+      const t = state.ptrack;
+      MO.info = await LAB.motion(state.link, t); MO.t = t; showMotion();
+    } catch (e) { if (!state.pollErr) log('relecture REC / automations : ' + e.message); state.pollErr = true; }
+    finally { polling = false; }
+  }
+  setInterval(poll, 2500);
+  function showRec(armed) {
+    const on = armed.length > 0;
+    $('recbar').hidden = !on;
+    if (on) $('recbar').textContent = `● REC armé sur la piste ${armed.map((k) => k + 1).join(', ')} : pendant la lecture, ses réglages, y compris ceux du pavé, s’enregistrent en automation.`;
+    const padArmed = armed.includes(state.ptrack);
+    $('pad').classList.toggle('rec', padArmed); $('padrec').hidden = !padArmed;
+    $('padrec').textContent = padArmed ? `● Piste ${state.ptrack + 1} armée : tes gestes s’enregistreront si la lecture tourne.` : '';
+    if (on !== !!state.recOn) log(on ? `REC armé sur la piste ${armed.map((k) => k + 1).join(', ')}` : 'REC désarmé');
+    state.recOn = on;
+  }
+  function showMotion() {
+    const m = MO.info;
+    $('motinfo').textContent = m && MO.t === state.ptrack ? `Automations piste ${MO.t + 1} : ${m.count}${m.count ? (m.on ? ' (jouées)' : ' (coupées)') : ''}` : 'Automations : —';
+    $('motoggle').textContent = m && m.on ? 'Couper' : 'Rejouer';
+    render();
+  }
+  $('motoggle').addEventListener('click', () => run(async () => {
+    const t = state.ptrack, on = !(MO.info && MO.info.on);
+    MO.info = await LAB.motion(state.link, t, [1, on ? 1 : 0]); MO.t = t; showMotion();
+    log(`automations piste ${t + 1} : ${on ? 'rejouées' : 'coupées'} (${MO.info.count})`);
+  }));
+  let motArm = null;
+  $('motclear').addEventListener('click', () => {
+    if (!motArm) { $('motclear').textContent = 'Confirmer'; $('motclear').classList.add('warn'); motArm = setTimeout(() => { motArm = null; $('motclear').textContent = 'Effacer'; $('motclear').classList.remove('warn'); }, 3000); return; }
+    clearTimeout(motArm); motArm = null; $('motclear').textContent = 'Effacer'; $('motclear').classList.remove('warn');
+    run(async () => {
+      const t = state.ptrack, n = MO.info ? MO.info.count : '?';
+      MO.info = await LAB.motion(state.link, t, [2]); MO.t = t; showMotion();
+      log(`automations piste ${t + 1} effacées (${n})`);
+      say(`Automations de la piste ${t + 1} effacées. Sur le FM-1, SAVE maintenu annule l’effacement.`, 'ok');
+    });
+  });
+
+  /* ---------- rubriques repliables (0.8), état gardé dans le navigateur ---------- */
+  const FKEY = 'fm1-lab:folds:v1';
+  const folds = (() => { try { return JSON.parse(localStorage.getItem(FKEY) || '{}'); } catch (e) { return {}; } })();
+  for (const b of document.querySelectorAll('.blk')) {
+    const btn = b.querySelector('.foldbtn'), k = b.dataset.k;
+    const set = (shut) => { b.classList.toggle('shut', shut); btn.setAttribute('aria-expanded', String(!shut)); };
+    set(!!folds[k]);
+    btn.addEventListener('click', () => { folds[k] = !b.classList.contains('shut'); set(folds[k]); try { localStorage.setItem(FKEY, JSON.stringify(folds)); } catch (e) { /* tant pis */ } });
+  }
+  lanesUI(); polyUI(); drawRing(); render(); libUI();
   const topH = () => document.documentElement.style.setProperty('--toph', document.querySelector('.top').offsetHeight + 'px');
   topH(); addEventListener('resize', topH);
   log(`page prête, version ${VERSION} — ${navigator.userAgent}`);

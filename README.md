@@ -5,7 +5,7 @@ Deux pages web pour utiliser un **M-VAVE FM-1 sous firmware Araminta** depuis un
 | Page | Version | À quoi elle sert |
 | --- | --- | --- |
 | [`araminta-fm1-iphone.html`](https://vuillem.github.io/Araminta-FM1-Iphone/araminta-fm1-iphone.html) | 1.0.7 | Sauvegarder les projets du FM-1 sur l’iPhone et les renvoyer |
-| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.6 | Tempo, sons des pistes, rythmes sur un cercle (dont pavage), pavé de jeu tactile (prototype) |
+| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.8 | Tempo, sons des pistes, rythmes sur un cercle (dont pavage), pavé de jeu tactile, automations (prototype) |
 
 Outils indépendants et **non officiels** : ils ne sont ni produits ni soutenus par l’auteur d’Araminta, par Hügelton Instruments (Felucca) ou par M-VAVE.
 
@@ -46,11 +46,15 @@ Pendant un transfert, la lecture du FM-1 s’arrête.
   - **euclidien** (k coups répartis le plus régulièrement possible sur n pas) ;
   - **somme de polygones** (deux polygones réguliers superposés) ;
   - **libre** (toucher le cercle pour ajouter ou enlever un coup) ;
-  - **pavage** : deux voix au même motif, décalées d’une demi-boucle, qui se complètent exactement. Elles s’écrivent sur deux voies de batterie, ou en notes sur une piste d’instrument. Pour les notes, les deux voix jouent la même série (1 = la plus grave, dans la gamme choisie). Deux façons de faire :
+  - **pavage** : deux ou trois voix au même motif, décalées d’une fraction de boucle, qui se complètent exactement. Chaque voix a sa vélocité. Elles s’écrivent sur deux voies de batterie, ou en notes sur une piste d’instrument. Pour les notes, les deux voix jouent la même série (1 = la plus grave, dans la gamme choisie). Deux façons de faire :
     - à l’entrée (Tom Johnson) : la série recommence à l’entrée de chaque voix, et la suite se répète à mi-boucle ;
     - décalée (Lascabettes, 2025) : la seconde voix part de son premier coup dans la boucle, et la suite peut ne pas se répéter.
 - Rotation du motif.
 - Quatre mesures : nombre de coups, équilibre (centre de gravité, point rouge), régularité, imparité.
+- **Durée des notes** : un pas, la moitié de l’écart, ou liée jusqu’à la note suivante (pas de liaison d’un tour de boucle à l’autre). Chaque pas du cercle peut durer 1 à 8 pas du séquenceur, pour des motifs lents (nappes, drones).
+- **Mes motifs** : « Garder ce motif » le range dans le navigateur ; le choisir dans la liste le remet sur le cercle.
+- **Effacer la piste** (deux touchers) vide ses 64 pas ; **Annuler** les remet.
+- **Écriture rapide** : les pas déjà lus ou écrits ne sont pas relus. À décocher si tu as modifié la piste sur le FM-1 entre-temps (une piste armée en REC est toujours relue).
 - **Écrire sur la piste** :
   - sur une voie de batterie, ou sur une note (nom + octave, C4 = 60 comme sur l’écran du FM-1) ;
   - la longueur de la piste (LEN) devient le nombre de pas du cercle ;
@@ -60,6 +64,10 @@ Pendant un transfert, la lecture du FM-1 s’arrête.
 - Les paramètres sont classés par rubrique, comme les pages du FM-1, et leur abréviation est traduite. Exemple : « CUT — fréquence de coupure du filtre ».
 - « ≈ » signale un sens déduit de l’abréviation, non vérifié.
 - Les réglages sans effet ou purement techniques sont cachés. Option *ressort* : retour aux valeurs de départ quand on lève le doigt. Sur un vrai FM-1, comptez environ 8 à 10 valeurs envoyées par seconde.
+
+**REC et automations.** Un bandeau signale une piste armée (REC) : pendant la lecture, ses réglages, y compris ceux du pavé, s’enregistrent en automation. Sous le pavé, on voit combien d’automations a la piste, on peut les couper, les rejouer ou les effacer (sur le FM-1, SAVE maintenu annule l’effacement).
+
+**Affichage.** Chaque rubrique se replie d’un toucher. Sur grand écran (iPad à l’horizontale), le cercle et le pavé sont côte à côte.
 
 **Journal.** Chaque action y laisse une ligne ; *Copier le journal* pour le partager en cas de souci.
 
