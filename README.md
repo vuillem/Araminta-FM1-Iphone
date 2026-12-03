@@ -5,7 +5,7 @@ Deux pages web pour utiliser un **M-VAVE FM-1 sous firmware Araminta** depuis un
 | Page | Version | À quoi elle sert |
 | --- | --- | --- |
 | [`araminta-fm1-iphone.html`](https://vuillem.github.io/Araminta-FM1-Iphone/araminta-fm1-iphone.html) | 1.0.7 | Sauvegarder les projets du FM-1 sur l’iPhone et les renvoyer |
-| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.5 | Tempo, sons des pistes, rythmes sur un cercle, pavé de jeu tactile (prototype) |
+| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.6 | Tempo, sons des pistes, rythmes sur un cercle (dont pavage), pavé de jeu tactile (prototype) |
 
 Outils indépendants et **non officiels** : ils ne sont ni produits ni soutenus par l’auteur d’Araminta, par Hügelton Instruments (Felucca) ou par M-VAVE.
 
@@ -45,7 +45,10 @@ Pendant un transfert, la lecture du FM-1 s’arrête.
 - Trois façons de faire un rythme :
   - **euclidien** (k coups répartis le plus régulièrement possible sur n pas) ;
   - **somme de polygones** (deux polygones réguliers superposés) ;
-  - **libre** (toucher le cercle pour ajouter ou enlever un coup).
+  - **libre** (toucher le cercle pour ajouter ou enlever un coup) ;
+  - **pavage** : deux voix au même motif, décalées d’une demi-boucle, qui se complètent exactement. Elles s’écrivent sur deux voies de batterie, ou en notes sur une piste d’instrument. Pour les notes, les deux voix jouent la même série (1 = la plus grave, dans la gamme choisie). Deux façons de faire :
+    - à l’entrée (Tom Johnson) : la série recommence à l’entrée de chaque voix, et la suite se répète à mi-boucle ;
+    - décalée (Lascabettes, 2025) : la seconde voix part de son premier coup dans la boucle, et la suite peut ne pas se répéter.
 - Rotation du motif.
 - Quatre mesures : nombre de coups, équilibre (centre de gravité, point rouge), régularité, imparité.
 - **Écrire sur la piste** :

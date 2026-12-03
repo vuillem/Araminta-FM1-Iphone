@@ -57,8 +57,8 @@ html,button,select,input,label,.pad{touch-action:manipulation}
 .metrics div{border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-align:center}
 .metrics small{display:block;font-size:12px;color:var(--dim)}
 .metrics b{font:18px/1.2 var(--px);font-weight:400}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 6px}
-.seg button{padding:8px 6px;font-size:15px;border-color:var(--line);color:var(--dim)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 6px}
+.seg button{padding-left:4px;padding-right:4px;padding:8px 6px;font-size:15px;border-color:var(--line);color:var(--dim)}
 .seg button.on{background:var(--ink);color:#000;border-color:var(--ink)}
 .ring{cursor:pointer;touch-action:manipulation}
 .pad{position:relative;width:100%;aspect-ratio:1;border:2px solid var(--ink);border-radius:14px;touch-action:none;user-select:none;
@@ -123,7 +123,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     </div>
     <div id="metrics" class="metrics"></div>
     <div class="seg" role="tablist" aria-label="Construction">
-      <button data-gen="euclid" class="on">Euclidien</button><button data-gen="poly">Polygones</button><button data-gen="free">À la main</button>
+      <button data-gen="euclid" class="on">Euclidien</button><button data-gen="poly">Polygones</button><button data-gen="free">À la main</button><button data-gen="tile">Pavage</button>
     </div>
     <div class="sl"><span>Pas</span><input type="range" id="en" min="2" max="64" value="16"><b id="env">16</b></div>
     <div id="g-euclid"><div class="sl"><span>Coups</span><input type="range" id="ek" min="0" max="16" value="5"><b id="ekv">5</b></div></div>
@@ -133,6 +133,21 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       </div>
       <div class="sl"><span>Décal. 2</span><input type="range" id="pbo" min="0" max="15" value="1"><b id="pbov">1</b></div>
     </div>
+    <div id="g-tile" hidden>
+      <label class="f">Motif<select id="tmot">
+        <option value="a8">Lascabettes / Johnson : x x . x . . x . (8 pas)</option>
+        <option value="j14a">Tom Johnson, contrebasse 1 (14 pas)</option>
+        <option value="j14b">Tom Johnson, contrebasse 2 (14 pas)</option>
+        <option value="j14c">Tom Johnson, contrebasse 3 (14 pas)</option>
+        <option value="mine">le mien (touche le cercle)</option>
+      </select></label>
+      <div class="row"><button id="trand">Motif au hasard</button></div>
+      <label class="f" style="margin-top:8px">Suite de notes<select id="tseq">
+        <option value="lasc">décalée (Lascabettes) : peut ne pas se répéter</option>
+        <option value="john">à l’entrée (Tom Johnson) : moitié répétée</option>
+      </select></label>
+      <p class="hint">Voix 1 : points pleins, voix 2 : points creux ; le chiffre est la note jouée (1 = la plus grave). Toucher un pas l’échange avec celui d’en face : les deux voix se complètent toujours.</p>
+    </div>
     <p id="g-free" class="hint" hidden>Touche le cercle pour ajouter ou enlever un coup. Changer le nombre de pas garde la forme.</p>
     <div class="sl"><span>Rotation</span><input type="range" id="er" min="0" max="15" value="0"><b id="erv">0</b></div>
     <div class="row">
@@ -141,8 +156,17 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     </div>
     <div class="row">
       <label class="f" id="elanebox">Voie<select id="elane"></select></label>
-      <label class="f" id="enotebox" hidden>Note<span class="pair"><select id="enoten"></select><select id="enoteo"></select></span></label>
+      <label class="f" id="elane2box" hidden>Voie 2<select id="elane2"></select></label>
+      <label class="f" id="enotebox" hidden><span id="enotelab">Note</span><span class="pair"><select id="enoten"></select><select id="enoteo"></select></span></label>
     </div>
+    <div class="row" id="tscalebox" hidden>
+      <label class="f">Gamme<select id="tscale">
+        <option value="maj">majeure</option><option value="min">mineure naturelle</option>
+        <option value="pmaj">pentatonique majeure</option><option value="pmin">pentatonique mineure</option>
+        <option value="tons">par tons</option><option value="chrom">chromatique</option>
+      </select></label>
+    </div>
+    <p id="tnotes" class="desc" hidden></p>
     <div class="row">
       <button id="ewrite" class="primary" disabled>Écrire sur la piste</button>
       <button id="eundo" disabled>Annuler</button>
@@ -168,7 +192,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     <div class="row"><button id="copylog">Copier le journal</button><button id="disc">Déconnecter</button></div>
     <pre id="log"></pre>
   </details>
-  <p class="foot">FM-1 Lab 0.5 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  <p class="foot">FM-1 Lab 0.6 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -1138,6 +1162,43 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     return Object.assign(emptyStep(), { n: 1, notes: [note, 0, 0, 0], time: 0, vel, hit: old.hit, acc: old.acc,
       chance: old.chance, ratchet: old.ratchet, nudge: old.nudge });
   }
+
+  /* ---------- pavage à deux voix (Tom Johnson ; variante de P. Lascabettes, J. Math. Music 2025) ----------
+     motif A autocomplémentaire : son complément est A décalé d'une demi-boucle, donc A ⊕ {0, n/2} = Zn.
+     Les deux voix jouent la même série de notes 1..m, en montant. « john » : la voix 2 commence à son entrée
+     (suite répétée) ; « lasc » : elle commence à son premier coup dans la boucle (suite qui peut ne pas se répéter). */
+  function isSelfComp(pat) {
+    const n = pat.length; if (n % 2 || !n) return false;
+    for (let i = 0; i < n / 2; i++) if (!!pat[i] === !!pat[i + n / 2]) return false;
+    return true;
+  }
+  function tileVoices(pat) {
+    const n = pat.length, a = onsets(pat);
+    return { v1: a, v2: a.map((p) => (p + n / 2) % n) };
+  }
+  function tileSeq(pat, mode) {
+    const n = pat.length, { v1, v2 } = tileVoices(pat), seq = new Array(n).fill(0);
+    v1.forEach((p, j) => { seq[p] = j + 1; });
+    (mode === 'john' ? v2 : v2.slice().sort((x, y) => x - y)).forEach((p, j) => { seq[p] = j + 1; });
+    return seq;
+  }
+  function period(seq) {                               /* plus petite période (n si la suite ne se répète pas) */
+    const n = seq.length;
+    for (let d = 1; d < n; d++) if (n % d === 0 && seq.every((v, i) => v === seq[(i + d) % n])) return d;
+    return n;
+  }
+  function randomSelfComp(n, rnd = Math.random) {
+    const p = new Array(n).fill(false);
+    for (let i = 0; i < n / 2; i++) { const first = i === 0 ? true : rnd() < 0.5; p[i] = first; p[i + n / 2] = !first; }
+    return p;
+  }
+  const SCALES = { maj: [0, 2, 4, 5, 7, 9, 11], min: [0, 2, 3, 5, 7, 8, 10], pmaj: [0, 2, 4, 7, 9], pmin: [0, 3, 5, 7, 10],
+    chrom: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], tons: [0, 2, 4, 6, 8, 10] };
+  function scaleNotes(root, scale, m) {               /* m notes en montant depuis root dans la gamme */
+    const sc = SCALES[scale] || SCALES.maj, out = [];
+    for (let k = 0; k < m; k++) out.push(Math.min(127, root + 12 * Math.floor(k / sc.length) + sc[k % sc.length]));
+    return out;
+  }
   const sameStep = (a, b) => JSON.stringify(encodeStep(a)) === JSON.stringify(encodeStep(b));
 
   /* ---------- figuration circulaire (d'après les notions présentées par Mathémusique et Toussaint) ----------
@@ -1189,7 +1250,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   const rotate = (pat, r) => { const n = pat.length, out = new Array(n); for (let i = 0; i < n; i++) out[(i + r) % n] = pat[i]; return out; };
 
-  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal, names, upList, preset, upLoad, trackInfo, presetCat, CATS, paramInfo,
+  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal, names, upList, preset, upLoad, trackInfo, isSelfComp, tileVoices, tileSeq, period, randomSelfComp, scaleNotes, presetCat, CATS, paramInfo,
     euclid, laneStep, noteStep, emptyStep, sameStep };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
@@ -1198,7 +1259,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.5';
+  const VERSION = '0.6';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -1347,8 +1408,30 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   const P = (id) => state.params.find((d) => d.id === +id);
 
   /* ---------- cercle rythmique : euclidien, polygones réguliers, à la main ; rotation par-dessus ---------- */
-  const R = { gen: 'euclid', free: null };
-  function lanesUI() { $('elane').innerHTML = LAB.LANES.map((l, i) => `<option value="${i}">${l}</option>`).join(''); }
+  const R = { gen: 'euclid', free: null, tile: null };
+  function lanesUI() {
+    const o = LAB.LANES.map((l, i) => `<option value="${i}">${l}</option>`).join('');
+    $('elane').innerHTML = o; $('elane2').innerHTML = o; $('elane2').value = '3';     /* KICK + HAT CL par défaut */
+  }
+  /* ---------- pavage (0.6) ---------- */
+  const MOTIFS = { a8: [8, [0, 1, 3, 6]], j14a: [14, [0, 2, 4, 5, 6, 8, 10]], j14b: [14, [0, 1, 3, 5, 6, 9, 11]], j14c: [14, [0, 1, 4, 5, 9, 10, 13]] };
+  function setMotif(key) {
+    const m = MOTIFS[key]; if (!m) return;
+    const p = new Array(m[0]).fill(false); m[1].forEach((i) => { p[i] = true; });
+    R.tile = p; $('en').value = String(m[0]); $('er').value = '0';
+  }
+  const tileNotes = (m) => LAB.scaleNotes(noteVal(), $('tscale').value, m);
+  function modeUI() {
+    const tile = R.gen === 'tile', lane = $('emode').value === 'lane';
+    $('emode').options[0].textContent = tile ? 'deux voies de batterie' : 'une voie de batterie';
+    $('emode').options[1].textContent = tile ? 'des notes' : 'une note';
+    $('elanebox').hidden = !lane; $('enotebox').hidden = lane;
+    $('elane2box').hidden = !(tile && lane);
+    $('elanebox').firstChild.textContent = tile ? 'Voie 1' : 'Voie';
+    $('enotelab').textContent = tile ? 'Note la plus grave (1)' : 'Note';
+    $('tscalebox').hidden = !(tile && !lane); $('tnotes').hidden = !(tile && !lane);
+    $('en').step = tile ? '2' : '1'; $('en').min = tile ? '4' : '2';
+  }
   function polyUI() {
     const n = +$('en').value, opts = '<option value="0">aucun</option>' + LAB.divisors(n).map((v) => `<option value="${v}">${v} côtés</option>`).join('');
     for (const id of ['pa', 'pb']) { const old = $(id).value; $(id).innerHTML = opts; if ([...$(id).options].some((o) => o.value === old)) $(id).value = old; }
@@ -1357,17 +1440,48 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   function base() {
     const n = +$('en').value;
     if (R.gen === 'euclid') return LAB.euclid(Math.min(+$('ek').value, n), n, 0);
+    if (R.gen === 'tile') {
+      if (!R.tile || R.tile.length !== n) { R.tile = LAB.randomSelfComp(n); $('tmot').value = 'mine'; }
+      return R.tile;
+    }
     if (R.gen === 'poly') return LAB.polygons(n, [{ v: +$('pa').value, off: 0 }, { v: +$('pb').value, off: +$('pbo').value % n }]).pat;
     if (!R.free || R.free.length !== n) R.free = R.free ? LAB.resample(R.free, n) : new Array(n).fill(false);
     return R.free;
   }
   const current = () => LAB.rotate(base(), Math.min(+$('er').value, +$('en').value - 1));
+  function drawTile(n) {
+    const pat = current(), { v1, v2 } = LAB.tileVoices(pat), seq = LAB.tileSeq(pat, $('tseq').value), per = LAB.period(seq), RR = 72;
+    const pt = (i, r = RR) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]; };
+    const poly = (list, attrs) => (list.length > 1 ? `<polygon points="${list.slice().sort((a, b) => a - b).map((i) => pt(i).map((v) => v.toFixed(1)).join(',')).join(' ')}" ${attrs}/>` : '');
+    let svg = `<circle cx="100" cy="100" r="${RR}" fill="none" stroke="#2c2c2a"/>`;
+    svg += poly(v2, 'fill="none" stroke="#92928c" stroke-width="1.2" stroke-dasharray="3 3"');
+    svg += poly(v1, 'fill="rgba(241,241,238,.08)" stroke="#f1f1ee" stroke-width="1.5"');
+    const fs = n > 24 ? 7 : 10;
+    for (let i = 0; i < n; i++) {
+      const [x, y] = pt(i), [tx, ty] = pt(i, RR + (n > 24 ? 13 : 17)), one = !!pat[i];
+      svg += one ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="#f1f1ee"/>`
+        : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="#000" stroke="#c9c9c4" stroke-width="1.6"/>`;
+      svg += `<text x="${tx.toFixed(1)}" y="${(ty + fs * 0.36).toFixed(1)}" font-size="${fs}" text-anchor="middle" fill="${one ? '#f1f1ee' : '#a4a49e'}" font-family="DotGothic16, monospace">${seq[i]}</text>`;
+    }
+    $('ring').innerHTML = svg;
+    $('patt').textContent = seq.join(n > 9 * 2 ? ' ' : '');
+    const notes = tileNotes(v1.length);
+    $('tnotes').textContent = 'Notes : ' + notes.map((v, k) => `${k + 1} = ${noteName(v)}`).join(', ');
+    const cell = (label, value, title) => `<div title="${title}"><small>${label}</small><b>${value}</b></div>`;
+    $('metrics').innerHTML = cell('Voix', `2 × ${v1.length}/${n}`, 'deux voix de même motif, qui se complètent') +
+      cell('Notes', String(v1.length), 'chaque voix joue la même série de notes, en montant') +
+      cell('Se répète ?', per === n ? 'non' : `oui, tous les ${per} pas`, 'la suite de notes se répète-t-elle dans la boucle ?') +
+      cell('Motif', pat.map((x) => (x ? 'x' : '.')).join('').slice(0, 16) + (n > 16 ? '…' : ''), 'voix 1 ; la voix 2 joue les points');
+  }
   function drawRing() {
+    if (R.gen === 'tile' && +$('en').value % 2) $('en').value = String(Math.min(64, +$('en').value + 1));
     const n = +$('en').value;
     $('ek').max = String(n); $('er').max = String(n - 1); $('pbo').max = String(n - 1);
     for (const [a, b] of [['ek', 'ekv'], ['en', 'env'], ['er', 'erv'], ['pbo', 'pbov']]) $(b).textContent = Math.min(+$(a).value, +$(a).max);
-    for (const g of ['euclid', 'poly', 'free']) $('g-' + g).hidden = R.gen !== g;
+    for (const g of ['euclid', 'poly', 'free', 'tile']) $('g-' + g).hidden = R.gen !== g;
+    modeUI();
     for (const b of document.querySelectorAll('.seg button')) b.classList.toggle('on', b.dataset.gen === R.gen);
+    if (R.gen === 'tile') return drawTile(n);
     const pat = current(), on = LAB.onsets(pat), RR = 80, pt = (i) => {
       const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [100 + RR * Math.cos(a), 100 + RR * Math.sin(a)];
     };
@@ -1392,24 +1506,44 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     if (Math.hypot(x, y) < 45) return;                                  // trop près du centre : on ignore
     const n = +$('en').value, rot = Math.min(+$('er').value, n - 1);
     const i = ((Math.round((Math.atan2(y, x) + Math.PI / 2) / (2 * Math.PI) * n) % n) + n) % n;
-    if (R.gen !== 'free') { R.free = base().slice(); R.gen = 'free'; }
     const j = ((i - rot) % n + n) % n;                                  // la rotation s'applique par-dessus
+    if (R.gen === 'tile') {                                             /* pavage : échange le pas avec celui d'en face */
+      if (n % 2) return;
+      const h = (j + n / 2) % n; R.tile[j] = !R.tile[j]; R.tile[h] = !R.tile[h];
+      $('tmot').value = 'mine'; drawRing(); return;
+    }
+    if (R.gen !== 'free') { R.free = base().slice(); R.gen = 'free'; }
     R.free[j] = !R.free[j];
     drawRing();
   });
   for (const b of document.querySelectorAll('.seg button')) b.addEventListener('click', () => {
     if (b.dataset.gen === 'free' && R.gen !== 'free') R.free = base().slice();
-    R.gen = b.dataset.gen; drawRing();
+    if (b.dataset.gen === 'tile' && R.gen !== 'tile') {
+      if ($('tmot').value !== 'mine' || !R.tile) setMotif($('tmot').value === 'mine' ? 'a8' : $('tmot').value);
+      else $('en').value = String(R.tile.length);
+    }
+    R.gen = b.dataset.gen;
+    if (R.gen !== 'tile') { $('en').step = '1'; $('en').min = '2'; }
+    drawRing();
   });
   async function writeEuclid() {
     const t = +$('etrack').value, n = +$('en').value, pat = current(), k = pat.filter(Boolean).length;
     const lane = $('emode').value === 'lane', l = +$('elane').value, note = noteVal();
+    const tile = R.gen === 'tile', l2 = +$('elane2').value;
+    let seq = null, tv = null, tnotes = null;
+    if (tile) {
+      if (!LAB.isSelfComp(pat)) { say('Ce motif ne se complète pas avec lui-même : choisis un nombre de pas pair.', 'warn'); return; }
+      if (lane && l === l2) { say('Choisis deux voies différentes pour les deux voix.', 'warn'); return; }
+      seq = LAB.tileSeq(pat, $('tseq').value); tv = new Set(LAB.tileVoices(pat).v2); tnotes = tileNotes(LAB.tileVoices(pat).v1.length);
+    }
     const old = [], undo = { t, steps: [], len: null };
     for (let i = 0; i < n; i++) { old.push(await LAB.getStep(state.link, t, i)); prog('Lecture des pas', i + 1, 2 * n); }
     state.undo = undo;                                  /* annulable même si l'écriture s'interrompt en route */
     let ignored = 0;
     for (let i = 0; i < n; i++) {
-      const ns = lane ? LAB.laneStep(old[i], l, pat[i]) : LAB.noteStep(old[i], pat[i], note, 100);
+      const ns = tile
+        ? (lane ? LAB.laneStep(LAB.laneStep(old[i], l, !!pat[i]), l2, tv.has(i)) : LAB.noteStep(old[i], true, tnotes[seq[i] - 1], 100))
+        : lane ? LAB.laneStep(old[i], l, pat[i]) : LAB.noteStep(old[i], pat[i], note, 100);
       if (!LAB.sameStep(ns, old[i])) {
         undo.steps.push([i, old[i]]);                   /* noté avant l'envoi : une réponse perdue reste annulable */
         const back = await LAB.setStep(state.link, t, i, ns);
@@ -1425,6 +1559,12 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     if (ignored || !lenOk) {
       log(`écriture : ${ignored} pas refusés, LEN ${lenOk ? 'ok' : 'refusée'}`);
       say(`Le FM-1 a ignoré ${ignored ? ignored + ' pas' : ''}${ignored && !lenOk ? ' et ' : ''}${lenOk ? '' : 'la longueur'} : un morceau (SONG) est-il en lecture ? Arrête-le et réessaie.`, 'warn');
+      return;
+    }
+    if (tile) {
+      const what = lane ? `${LAB.LANES[l]} + ${LAB.LANES[l2]}` : `notes ${seq.join('')} (${tnotes.map(noteName).join(' ')})`;
+      log(`pavage ${pat.map((x) => (x ? 'x' : '.')).join('')}, suite ${$('tseq').value === 'lasc' ? 'décalée' : 'Johnson'} sur la piste ${t + 1} : ${what}, ${undo.steps.length} pas modifiés, LEN ${undo.len} → ${n}`);
+      say(`Pavage écrit sur la piste ${t + 1} (${n} pas${lane ? `, ${LAB.LANES[l]} et ${LAB.LANES[l2]}` : `, suite ${seq.join('')}`}). Rien n’est sauvegardé tant que tu ne sauvegardes pas sur le FM-1.`, 'ok');
       return;
     }
     log(`rythme ${pat.map((x) => (x ? 'x' : '.')).join('')} sur la piste ${t + 1} : ${undo.steps.length} pas modifiés, LEN ${undo.len} → ${n}`);
@@ -1662,7 +1802,10 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   });
   for (const id of ['ek', 'er', 'pbo', 'pa', 'pb']) { $(id).addEventListener('input', drawRing); $(id).addEventListener('change', drawRing); }
   $('en').addEventListener('input', () => { polyUI(); drawRing(); });
-  $('emode').addEventListener('change', () => { const lane = $('emode').value === 'lane'; $('elanebox').hidden = !lane; $('enotebox').hidden = lane; });
+  $('emode').addEventListener('change', drawRing);
+  $('tmot').addEventListener('change', () => { if ($('tmot').value !== 'mine') setMotif($('tmot').value); drawRing(); });
+  $('trand').addEventListener('click', () => { R.tile = LAB.randomSelfComp(+$('en').value); $('tmot').value = 'mine'; drawRing(); });
+  for (const id of ['tseq', 'tscale', 'enoten', 'enoteo']) $(id).addEventListener('change', drawRing);
   $('ewrite').addEventListener('click', () => run(writeEuclid));
   $('eundo').addEventListener('click', () => run(undoEuclid));
   $('xtrack').addEventListener('change', () => run(() => loadParams(+$('xtrack').value)));
