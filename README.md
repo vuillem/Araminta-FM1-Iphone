@@ -5,7 +5,7 @@ Deux pages web pour utiliser un **M-VAVE FM-1 sous firmware Araminta** depuis un
 | Page | Version | À quoi elle sert |
 | --- | --- | --- |
 | [`araminta-fm1-iphone.html`](https://vuillem.github.io/Araminta-FM1-Iphone/araminta-fm1-iphone.html) | 1.0.7 | Sauvegarder les projets du FM-1 sur l’iPhone et les renvoyer |
-| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.8 | Tempo, sons des pistes, rythmes sur un cercle (dont pavage), pavé de jeu tactile, automations (prototype) |
+| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.9 | Tempo, sons des pistes, rythmes sur un cercle (dont pavage), pavé de jeu tactile, automations (prototype) |
 
 Outils indépendants et **non officiels** : ils ne sont ni produits ni soutenus par l’auteur d’Araminta, par Hügelton Instruments (Felucca) ou par M-VAVE.
 
@@ -49,6 +49,7 @@ Pendant un transfert, la lecture du FM-1 s’arrête.
   - **pavage** : deux ou trois voix au même motif, décalées d’une fraction de boucle, qui se complètent exactement. Chaque voix a sa vélocité. Elles s’écrivent sur deux voies de batterie, ou en notes sur une piste d’instrument. Pour les notes, les deux voix jouent la même série (1 = la plus grave, dans la gamme choisie). Deux façons de faire :
     - à l’entrée (Tom Johnson) : la série recommence à l’entrée de chaque voix, et la suite se répète à mi-boucle ;
     - décalée (Lascabettes, 2025) : la seconde voix part de son premier coup dans la boucle, et la suite peut ne pas se répéter.
+  - Gammes **slendro** et **pelog** (approchées) : chaque note prend la note tempérée la plus proche, et l’écart (± 50 cents) est joué par la piste d’automation BEND d’Araminta 4.9, à 1/16 de demi-ton près. Une seule note par pas. Slendro : 5 degrés de 240 cents ; pelog : moyenne de mesures publiée en 2025 (indicative, chaque gamelan a son propre accord).
 - Rotation du motif.
 - Quatre mesures : nombre de coups, équilibre (centre de gravité, point rouge), régularité, imparité.
 - **Durée des notes** : un pas, la moitié de l’écart, ou liée jusqu’à la note suivante (pas de liaison d’un tour de boucle à l’autre). Chaque pas du cercle peut durer 1 à 8 pas du séquenceur, pour des motifs lents (nappes, drones).

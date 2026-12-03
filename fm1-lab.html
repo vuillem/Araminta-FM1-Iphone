@@ -196,6 +196,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         <option value="maj">majeure</option><option value="min">mineure naturelle</option>
         <option value="pmaj">pentatonique majeure</option><option value="pmin">pentatonique mineure</option>
         <option value="tons">par tons</option><option value="chrom">chromatique</option>
+        <option value="slen">slendro (gamelan, ≈ par bend)</option><option value="pelog">pelog (gamelan, ≈ par bend)</option>
       </select></label>
     </div>
     <p id="tnotes" class="desc" hidden></p>
@@ -250,7 +251,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     <pre id="log"></pre>
   </details>
   </div></div>
-  <p class="foot">FM-1 Lab 0.8 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  <p class="foot">FM-1 Lab 0.9 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -599,7 +600,10 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         }
       }
     } catch (e) { backupCaps = null; }
-    return { version, backupCaps, engines, ...nums };
+    /* BEND (Araminta 4.9) : le bloc « 59 01 1 » dit que l'id 61 est la piste d'automation du pitch-bend */
+    let bend = false;
+    for (let k = i; k + 2 < a.length; k++) if (a[k] === 0x59 && a[k + 1] === 1 && a[k + 2] === 1) { bend = true; break; }
+    return { version, backupCaps, engines, bend, ...nums };
   }
   async function info(link) {
     const a = await link.request(CMD.INFO, [], { timeout: 1500, retries: 1 });
@@ -886,6 +890,12 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         const m = this.mot[a[0]]; if (!m) return null;
         if (n === 3 && a[1] === 1) m.on = !!a[2];
         else if (n === 2 && a[1] === 2) { m.ev = []; m.on = false; }
+        else if (n === 6 && a[1] === 3) {                /* set an event */
+          const ex = m.ev.find((e) => e[0] === a[2] && e[1] === a[3]), v = rv(a, 4);
+          if (a[2] >= 64 || (a[3] === 61 && (v < -32 || v > 32))) return [a[0], 1, m.on ? 1 : 0, m.ev.length, 64];
+          if (ex) ex[2] = v; else if (m.ev.length >= 64) return [a[0], 2, m.on ? 1 : 0, m.ev.length, 64]; else m.ev.push([a[2], a[3], v]);
+          m.on = true;
+        } else if (n === 4 && a[1] === 4) m.ev = m.ev.filter((e) => !(e[0] === a[2] && e[1] === a[3]));
         else if (n !== 1) return [a[0], 1, m.on ? 1 : 0, m.ev.length, 64];
         return [a[0], 0, m.on ? 1 : 0, m.ev.length, 64, ...m.ev.flatMap((e) => [e[0], e[1], ...v14(e[2])])];
       }
@@ -936,7 +946,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
         const engines = ['ANALOG', '-', 'PHASE', 'LOFI', '-', 'VOICE', 'TRIO', 'WHEEL', '-', 'PHYS', 'DRUM-X', '-', 'FM6',
           '-', 'WAVETABLE', 'DRUMS'];
         return [...s(this.version), 16, 127, 32, 64, 119, ...engines.flatMap(s), 4,
-          16, 0x55, 1, 3, 0x4D, 1, 64, 1, 0x42, 1, 3, 0x46, 1, 8, 0, 0x53, 1, 3];
+          16, 0x55, 1, 3, 0x4D, 1, 64, 1, 0x42, 1, 3, 0x46, 1, 8, 0, 0x53, 1, 3, 0x58, 1, 8, 0x59, 1, 1];
       }
       if (cmd === AP_.CMD.LIST) {
         if (n) return [1, 1, 0];
@@ -1293,6 +1303,33 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     const a = await link.request(64, op == null ? [t] : [t, ...op], { timeout: 2000, retries: op == null ? 1 : 0, match: (x) => x[0] === t });
     return { rc: a[1], on: !!a[2], count: a[3], max: a[4] };
   }
+  /* accords de gamelan approchés, en cents depuis le degré 1 (octave ramenée à 1200) :
+     slendro : 5 degrés égaux de 240 cents (approximation courante) ;
+     pelog : moyenne de mesures publiée par preinfarction.blogspot.com (mars 2025, sources non nommées) — indicatif */
+  const TUNINGS = { slen: [0, 240, 480, 720, 960], pelog: [0, 128, 267, 563, 702, 814, 979] };
+  /* m notes montantes : { note MIDI la plus proche, bend en 1/16 de demi-ton (-32..32), cents visés } */
+  function tunedNotes(root, key, m) {
+    const tb = TUNINGS[key]; if (!tb) return null;
+    const out = [];
+    for (let k = 0; k < m; k++) {
+      const c = 1200 * Math.floor(k / tb.length) + tb[k % tb.length], semi = Math.round(c / 100);
+      out.push({ note: Math.min(127, root + semi), bend: Math.max(-32, Math.min(32, Math.round((c - 100 * semi) * 16 / 100))), cents: c - 100 * semi });
+    }
+    return out;
+  }
+  async function motionList(link, t) {                 /* les 64 premiers enregistrements de la piste : [pas, id, valeur] */
+    const a = await link.request(64, [t], { timeout: 2000, retries: 1, match: (x) => x[0] === t });
+    const ev = []; for (let o = 5, k = 0; k < a[3] && o + 3 < a.length + 1; k++, o += 4) ev.push([a[o], a[o + 1], rv14(a, o + 2)]);
+    return { on: !!a[2], count: a[3], max: a[4], ev };
+  }
+  async function motionSet(link, t, step, id, v) {
+    const a = await link.request(64, [t, 3, step, id, ...v14(v)], { timeout: 2000, match: (x) => x[0] === t });
+    return a[1];
+  }
+  async function motionDel(link, t, step, id) {
+    const a = await link.request(64, [t, 4, step, id], { timeout: 2000, match: (x) => x[0] === t });
+    return a[1];
+  }
   const SCALES = { maj: [0, 2, 4, 5, 7, 9, 11], min: [0, 2, 3, 5, 7, 8, 10], pmaj: [0, 2, 4, 7, 9], pmin: [0, 3, 5, 7, 10],
     chrom: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], tons: [0, 2, 4, 6, 8, 10] };
   function scaleNotes(root, scale, m) {               /* m notes en montant depuis root dans la gamme */
@@ -1351,7 +1388,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   }
   const rotate = (pat, r) => { const n = pat.length, out = new Array(n); for (let i = 0; i < n; i++) out[(i + r) % n] = pat[i]; return out; };
 
-  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal, names, upList, preset, upLoad, trackInfo, isTile, isSelfComp, tileVoices, tileSeq, voiceOf, tileToggle, period, randomTile, randomSelfComp, holdPlan, motion, scaleNotes, presetCat, CATS, paramInfo,
+  G.LAB = { onsets, balance, evenness, oddPairs, polygons, divisors, resample, rotate, C, LANES, v14, rv14, desc, track, decodeStep, encodeStep, getStep, setStep, getParam, setParam, getGlobal, setGlobal, names, upList, preset, upLoad, trackInfo, isTile, isSelfComp, tileVoices, tileSeq, voiceOf, tileToggle, period, randomTile, randomSelfComp, holdPlan, motion, motionList, motionSet, motionDel, tunedNotes, TUNINGS, scaleNotes, presetCat, CATS, paramInfo,
     euclid, laneStep, noteStep, emptyStep, sameStep };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script>
@@ -1360,7 +1397,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.8';
+  const VERSION = '0.9';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -1526,10 +1563,12 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     $('tvoices').value = String(m[2] || 2); enStep(R.gen === 'tile' ? m[2] || 2 : 1);
     R.tile = p; $('en').value = String(m[0]); $('er').value = '0';
   }
-  const tileNotes = (m) => LAB.scaleNotes(noteVal(), $('tscale').value, m);
+  /* notes du pavage ; slendro / pelog (0.9) : note la plus proche + désaccord par la piste BEND (1/16 de demi-ton) */
+  const tuned = (m) => LAB.tunedNotes(noteVal(), $('tscale').value, m);
+  const tileNotes = (m) => { const t = tuned(m); return t ? t.map((x) => x.note) : LAB.scaleNotes(noteVal(), $('tscale').value, m); };
   function modeUI() {
     const tile = R.gen === 'tile', lane = $('emode').value === 'lane';
-    $('emode').options[0].textContent = tile ? 'deux voies de batterie' : 'une voie de batterie';
+    $('emode').options[0].textContent = tile ? `${NV() === 3 ? 'trois' : 'deux'} voies de batterie` : 'une voie de batterie';
     $('emode').options[1].textContent = tile ? 'des notes' : 'une note';
     $('elanebox').hidden = !lane; $('enotebox').hidden = lane;
     $('elane2box').hidden = !(tile && lane);
@@ -1580,7 +1619,9 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     $('ring').innerHTML = svg;
     $('patt').textContent = seq.join(n > 9 * 2 ? ' ' : '');
     const notes = tileNotes(v1.length);
-    $('tnotes').textContent = 'Notes : ' + notes.map((v, k) => `${k + 1} = ${noteName(v)}`).join(', ');
+    const tn = tuned(v1.length), ct = (c) => (c ? ` ${c > 0 ? '+' : '−'}${Math.abs(c)} c` : '');
+    $('tnotes').textContent = 'Notes : ' + notes.map((v, k) => `${k + 1} = ${noteName(v)}${tn ? ct(tn[k].cents) : ''}`).join(', ')
+      + (tn ? (state.info && state.info.bend === false ? ' — ce firmware n’a pas la piste BEND : les écarts ne seront pas joués.' : ' — écarts joués par la piste BEND (≈ 6 cents près).') : '');
     const cell = (label, value, title) => `<div title="${title}"><small>${label}</small><b>${value}</b></div>`;
     for (const k of [1, 2, 3]) $('tv' + k + 'v').textContent = $('tv' + k).value;
     $('metrics').innerHTML = cell('Voix', `${V} × ${v1.length}/${n}`, 'voix de même motif, qui se complètent') +
@@ -1704,7 +1745,25 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
       say(`Le FM-1 a ignoré ${ignored ? ignored + ' pas' : ''}${ignored && !lenOk ? ' et ' : ''}${lenOk ? '' : 'la longueur'} : un morceau (SONG) est-il en lecture ? Arrête-le et réessaie.`, 'warn');
       return;
     }
-    const extra = `${str > 1 ? `, chaque pas × ${str}` : ''}${!lane && dur !== 'step' ? `, notes ${dur === 'tie' ? 'liées' : 'à moitié liées'}` : ''}`;
+    /* slendro / pelog : la piste BEND (id 61) désaccorde chaque note ; on remplace les anciens événements BEND de la piste */
+    let bendMsg = '';
+    const tn = tile && !lane ? tuned(LAB.tileVoices(pat, V)[0].length) : null;
+    if (tn && state.info.bend) {
+      const ml = await LAB.motionList(state.link, t);
+      undo.bendOld = ml.ev.filter((e) => e[1] === 61);
+      for (const e of undo.bendOld) await LAB.motionDel(state.link, t, e[0], 61);
+      undo.bendNew = [];
+      let prev = 0, full = false;                        /* la boucle repart de la valeur du son : 0 */
+      for (let j = 0; j < N && !full; j++) {
+        if (plan[j] !== 'on') continue;
+        const b = tn[seq[at(j)] - 1].bend;
+        if (b === prev) continue;
+        const rc = await LAB.motionSet(state.link, t, j, 61, b);
+        if (rc === 2) full = true; else if (rc === 0) { undo.bendNew.push(j); prev = b; }
+      }
+      bendMsg = full ? `, désaccord incomplet : automations pleines (${undo.bendNew.length} écrites)` : `, ${undo.bendNew.length} désaccords (BEND)`;
+    } else if (tn) bendMsg = ', sans désaccord (pas de piste BEND)';
+    const extra = `${str > 1 ? `, chaque pas × ${str}` : ''}${!lane && dur !== 'step' ? `, notes ${dur === 'tie' ? 'liées' : 'à moitié liées'}` : ''}${bendMsg}`;
     if (tile) {
       const what = lane ? lanes.map((x) => LAB.LANES[x]).join(' + ') : `notes ${seq.join('')} (${tnotes.map(noteName).join(' ')})`;
       log(`pavage ${V} voix ${pat.map((x) => (x ? 'x' : '.')).join('')}, suite ${$('tseq').value === 'lasc' ? 'décalée' : 'Johnson'} sur la piste ${t + 1} : ${what}${extra}, ${undo.steps.length} pas modifiés, LEN ${undo.len} → ${N}`);
@@ -1749,6 +1808,10 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
     let i = 0;
     for (const [idx, s] of u.steps) { await putStep(u.t, idx, s); prog('Annulation', ++i, u.steps.length + 1); }
     if (u.len != null && state.lenId != null) await LAB.setParam(state.link, u.t, state.lenId, u.len);
+    if (u.bendNew) {                                    /* désaccords : on retire les nôtres, on remet les anciens */
+      for (const j of u.bendNew) await LAB.motionDel(state.link, u.t, j, 61);
+      for (const e of u.bendOld || []) await LAB.motionSet(state.link, u.t, e[0], 61, e[2]);
+    }
     state.undo = null;
     log(`annulation : ${u.steps.length} pas rétablis sur la piste ${u.t + 1}`);
     say(`Piste ${u.t + 1} remise comme avant.`, 'ok');
