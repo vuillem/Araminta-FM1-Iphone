@@ -5,7 +5,7 @@ Deux pages web pour utiliser un **M-VAVE FM-1 sous firmware Araminta** depuis un
 | Page | Version | À quoi elle sert |
 | --- | --- | --- |
 | [`araminta-fm1-iphone.html`](https://vuillem.github.io/Araminta-FM1-Iphone/araminta-fm1-iphone.html) | 1.0.7 | Sauvegarder les projets du FM-1 sur l’iPhone et les renvoyer |
-| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.4 | Tempo, rythmes sur un cercle, pavé de jeu tactile (prototype) |
+| [`fm1-lab.html`](https://vuillem.github.io/Araminta-FM1-Iphone/fm1-lab.html) | 0.5 | Tempo, sons des pistes, rythmes sur un cercle, pavé de jeu tactile (prototype) |
 
 Outils indépendants et **non officiels** : ils ne sont ni produits ni soutenus par l’auteur d’Araminta, par Hügelton Instruments (Felucca) ou par M-VAVE.
 
@@ -36,6 +36,11 @@ Pendant un transfert, la lecture du FM-1 s’arrête.
 
 **Tempo.** Curseur de 40 à 240 BPM, boutons −1 / +1, *Tap*, *Relire*. Si le FM-1 suit une horloge externe (USB ou mini-jack), c’est elle qui fixe le tempo. Le tempo est enregistré avec le projet : penser à sauvegarder le projet sur le FM-1.
 
+**Sons.** Un menu par piste pour charger un son d’usine, classé par catégorie (Basses, Leads, Nappes, Pincés, Claviers, Batterie, Effets, Autres), ou un de vos sons (« Mes sons »).
+- Les noms sont lus sur le FM-1. Les catégories des sons d’usine viennent de la table d’Araminta v4.9.
+- Charger un son garde les pas et la longueur de la piste, mais efface ses mouvements de potards enregistrés.
+- Sur le FM-1, SAVE maintenu 0,7 s annule le dernier chargement.
+
 **Cercle rythmique**, inspiré de la figuration circulaire des rythmes présentée sur [Mathémusique](https://www.mathemusique.fr/). Les mesures ci-dessous sont ma propre adaptation, pas des formules reprises du site.
 - Trois façons de faire un rythme :
   - **euclidien** (k coups répartis le plus régulièrement possible sur n pas) ;
@@ -48,7 +53,10 @@ Pendant un transfert, la lecture du FM-1 s’arrête.
   - la longueur de la piste (LEN) devient le nombre de pas du cercle ;
   - **Annuler** rétablit la dernière écriture.
 
-**Pavé de jeu.** Deux paramètres de la piste choisie, un sur chaque axe. Option *ressort* : retour aux valeurs de départ quand on lève le doigt. Sur un vrai FM-1, comptez environ 8 à 10 valeurs envoyées par seconde.
+**Pavé de jeu.** Deux paramètres de la piste choisie, un sur chaque axe.
+- Les paramètres sont classés par rubrique, comme les pages du FM-1, et leur abréviation est traduite. Exemple : « CUT — fréquence de coupure du filtre ».
+- « ≈ » signale un sens déduit de l’abréviation, non vérifié.
+- Les réglages sans effet ou purement techniques sont cachés. Option *ressort* : retour aux valeurs de départ quand on lève le doigt. Sur un vrai FM-1, comptez environ 8 à 10 valeurs envoyées par seconde.
 
 **Journal.** Chaque action y laisse une ligne ; *Copier le journal* pour le partager en cas de souci.
 
@@ -79,4 +87,6 @@ Les deux pages ont un **mode démo** qui simule un FM-1 : bouton « Démo » ou 
 
 ## Licence
 
-GPL-3.0
+Ce projet est distribué sous licence **GNU General Public License v3.0** (GPL-3.0) : voir le fichier [`LICENSE`](LICENSE).
+
+Vous pouvez utiliser, modifier et redistribuer ces pages, à condition que toute version modifiée diffusée reste sous GPL-3.0, avec son code source.
