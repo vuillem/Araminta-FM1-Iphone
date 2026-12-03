@@ -41,7 +41,7 @@ Pendant un transfert, la lecture du FM-1 s’arrête.
 - Charger un son garde les pas et la longueur de la piste, mais efface ses mouvements de potards enregistrés.
 - Sur le FM-1, SAVE maintenu 0,7 s annule le dernier chargement.
 
-**Cercle rythmique**, inspiré de la figuration circulaire des rythmes présentée sur [Mathémusique](https://www.mathemusique.fr/). Les mesures ci-dessous sont ma propre adaptation, pas des formules reprises du site.
+**Cercle rythmique**, inspiré de la représentation circulaire des rythmes présentée par **Paul Lascabettes** sur [Mathémusique](https://www.mathemusique.fr/) et dans l’environnement web [Rhythm Circle](https://rhythm-circle.com) qu’il a conçu avec Corentin Guichaoua et Moreno Andreatta. Les mesures ci-dessous sont ma propre adaptation, pas des formules reprises du site.
 - Trois façons de faire un rythme :
   - **euclidien** (k coups répartis le plus régulièrement possible sur n pas) ;
   - **somme de polygones** (deux polygones réguliers superposés) ;
@@ -82,7 +82,11 @@ Les deux pages ont un **mode démo** qui simule un FM-1 : bouton « Démo » ou 
 ## Crédits
 
 - **Araminta** : firmware de Wulgaren, dérivé de **Felucca** de Leo Kuroshita (Hügelton Instruments). Le protocole utilisé est décrit dans `web/EDITOR_PROTOCOL.md` du dépôt [Wulgaren/Araminta](https://github.com/Wulgaren/Araminta).
-- **Mathémusique** : inspiration pour la représentation circulaire des rythmes.
+- **Paul Lascabettes** ([Mathémusique](https://www.mathemusique.fr/)) : inspiration pour la représentation circulaire des rythmes et la rotation des motifs. Les mesures du Lab (équilibre, régularité, imparité) sont une adaptation personnelle, pas ses formules.
+- Références théoriques :
+  - Lascabettes P., Guichaoua C., Andreatta M., « The Rhythm Circle: An Interactive Open-Source Web Environment Based on the Circular Representation », *International Computer Music Conference*, Boston, juin 2025 — [hal-05054439](https://hal.science/hal-05054439).
+  - Lascabettes P., « Generating non-periodic pitch sequences inspired by the tiling process developed by Tom Johnson », *Journal of Mathematics and Music*, 2025, doi:[10.1080/17459737.2025.2577447](https://doi.org/10.1080/17459737.2025.2577447) — [hal-05391912](https://hal.science/hal-05391912).
+  - Toussaint G., *The Geometry of Musical Rhythm: What Makes a “Good” Rhythm Good?*, CRC Press, 2019 (rythmes euclidiens).
 - Pages écrites avec l’aide de Claude (Anthropic).
 
 ## Licence
