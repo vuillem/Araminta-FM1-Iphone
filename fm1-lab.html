@@ -85,6 +85,9 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,Menlo,monospace;color:var(--dim);max-height:260px;
   overflow:auto;background:var(--panel);padding:10px;border-radius:9px}
 .foot{margin-top:24px;color:var(--dim);font-size:12px}
+pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,Menlo,monospace;color:var(--dim);height:200px;
+  overflow:auto;background:var(--panel);padding:10px;border-radius:9px;margin:10px 0 0}
+#rlins:empty{display:none}
 
 .fold{margin:22px 0 8px}
 .foldbtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;font:inherit;width:100%;min-height:36px}
@@ -245,13 +248,26 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   </section>
   </div>
 
+  <div class="blk" data-k="relais">
+  <h2 class="fold"><button type="button" class="foldbtn" aria-expanded="true">Relais MIDI (test)</button></h2>
+  <section class="card" aria-label="Relais MIDI">
+    <label class="check"><input type="checkbox" id="rlon"> Activer le relais</label>
+    <p id="rlstat" class="desc">Relais arrêté.</p>
+    <div id="rlins"></div>
+    <label class="check"><input type="checkbox" id="rlfwd" checked disabled> Transmettre au FM-1 (décoché : moniteur seul)</label>
+    <div class="row"><button id="rlclear" type="button">Vider le moniteur</button></div>
+    <pre id="rlmon" class="rlmon" aria-live="off"></pre>
+    <p class="hint">Les contrôleurs cochés (MIDI Mix, clavier…) sont transmis tels quels au FM-1 : notes, CC, Program Change, pitch bend et aftertouch, sans changer de canal. Le SysEx, l’horloge et Start/Stop ne passent pas. En mode MIDI IN CH1-4 d’Araminta (menu, onglet MIDI), le canal 2 va à la piste 2 ; en mode SEL, tout va à la piste sélectionnée.</p>
+  </section>
+  </div>
+
   <details>
     <summary>Journal</summary>
     <div class="row"><button id="copylog">Copier le journal</button><button id="disc">Déconnecter</button></div>
     <pre id="log"></pre>
   </details>
   </div></div>
-  <p class="foot">FM-1 Lab 0.9 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  <p class="foot">FM-1 Lab 0.10 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -1397,7 +1413,7 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.9';
+  const VERSION = '0.10';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -2171,6 +2187,140 @@ pre#log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,M
   log(`page prête, version ${VERSION} — ${navigator.userAgent}`);
   say(navigator.requestMIDIAccess ? 'Branche le FM-1 puis touche « Connecter le FM-1 ».' : 'Pas de MIDI ici : ouvre la page dans Web MIDI Browser, ou essaie la démo.', navigator.requestMIDIAccess ? '' : 'warn');
   if (/[?&#]demo\b/.test(location.search + location.hash)) connect(true);
+})();
+</script>
+<script>
+/* FM-1 Lab — relais MIDI (0.10) : contrôleurs (MIDI Mix, clavier…) → FM-1, avec moniteur.
+ * Accès MIDI séparé de la connexion SysEx : le relais ne touche pas à la file des requêtes de la page.
+ * Messages de canal seulement (0x80..0xEF), transmis tels quels ; SysEx, horloge et transport ignorés. */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const RE = /fm-?1|felucca|araminta/i;
+  const SKEY = 'fm1-lab:relay:v1';
+  const prefs = (() => { try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; } })();
+  const savePrefs = () => { try { localStorage.setItem(SKEY, JSON.stringify(prefs)); } catch (e) { /* tant pis */ } };
+  const portsOf = (m) => { const a = []; try { if (m && m.forEach) m.forEach((p) => a.push(p)); } catch (e) { /* rien */ } return a; };
+
+  let access = null, out = null, sent = 0, timer = 0, painting = false;
+  const listening = new Map();          /* id → port écouté */
+  const held = new Map();               /* notes tenues transmises : "statut:note" → [statut, note] */
+  const lines = [];
+
+  function describe(d) {
+    const t = d[0] & 0xF0;
+    if (t === 0x90) return d[2] ? `note ${d[1]} on, vél. ${d[2]}` : `note ${d[1]} off`;
+    if (t === 0x80) return `note ${d[1]} off`;
+    if (t === 0xB0) return `CC ${d[1]} = ${d[2]}`;
+    if (t === 0xC0) return `program ${d[1]}`;
+    if (t === 0xE0) return `pitch bend ${((d[2] << 7) | d[1]) - 8192}`;
+    if (t === 0xA0) return `aftertouch note ${d[1]} = ${d[2]}`;
+    if (t === 0xD0) return `aftertouch ${d[1]}`;
+    return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join(' ');
+  }
+  function show(line) {
+    lines.push(line);
+    if (lines.length > 80) lines.shift();
+    if (painting) return;
+    painting = true;
+    requestAnimationFrame(() => { painting = false; const m = $('rlmon'); m.textContent = lines.join('\n'); m.scrollTop = m.scrollHeight; });
+  }
+  function status() {
+    const s = $('rlstat');
+    if (!access) { s.textContent = 'Relais arrêté.'; return; }
+    const n = listening.size;
+    s.textContent = (out ? `FM-1 : ${out.name}` : 'Aucun FM-1 détecté : moniteur seul') +
+      ` · ${n} entrée${n > 1 ? 's' : ''} écoutée${n > 1 ? 's' : ''} · ${sent} message${sent > 1 ? 's' : ''} transmis`;
+  }
+  function track(d) {                    /* mémorise les notes tenues pour pouvoir les relâcher à l'arrêt */
+    const t = d[0] & 0xF0, k = ((d[0] & 0x0F) | 0x80) + ':' + d[1];
+    if (t === 0x90 && d[2]) held.set(k, [(d[0] & 0x0F) | 0x80, d[1]]);
+    else if (t === 0x80 || t === 0x90) held.delete(k);
+  }
+  function onMsg(e) {
+    const d = e.data;
+    if (!d || !d.length || d[0] < 0x80 || d[0] >= 0xF0) return;   /* SysEx, horloge, transport : ignorés */
+    const name = (e.currentTarget && e.currentTarget.name) || (e.target && e.target.name) || '?';
+    let ok = false;
+    if (out && $('rlfwd').checked) {
+      try { out.send(d); ok = true; sent++; track(d); } catch (err) { show('envoi impossible : ' + (err && err.message || err)); }
+    }
+    show(`${name} · can. ${(d[0] & 0x0F) + 1} · ${describe(d)}${ok ? ' → FM-1' : ''}`);
+    status();
+  }
+  function listen(p, on) {
+    const has = listening.has(p.id);
+    if (on && !has) {
+      p.addEventListener('midimessage', onMsg);
+      try { const r = p.open && p.open(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ouvert à l'écoute */ }
+      listening.set(p.id, p);
+    } else if (!on && has) {
+      p.removeEventListener('midimessage', onMsg);
+      listening.delete(p.id);
+    }
+  }
+  function releaseHeld() {
+    if (out) for (const [st, note] of held.values()) { try { out.send([st, note, 0]); } catch (e) { /* port parti */ } }
+    held.clear();
+  }
+  function refresh() {
+    const box = $('rlins');
+    box.textContent = '';
+    if (!access) { status(); return; }
+    const o = portsOf(access.outputs).find((p) => RE.test(p.name || '') && p.state !== 'disconnected') || null;
+    if (out && o !== out) releaseHeld();
+    out = o;
+    const ins = portsOf(access.inputs).filter((p) => !RE.test(p.name || '') && p.state !== 'disconnected');
+    for (const [id, p] of listening) if (!ins.some((q) => q.id === id)) { p.removeEventListener('midimessage', onMsg); listening.delete(id); }
+    if (!ins.length) {
+      const h = document.createElement('p'); h.className = 'hint'; h.style.margin = '0';
+      h.textContent = 'Aucun contrôleur détecté : branche-le, il apparaîtra ici.';
+      box.append(h);
+    }
+    for (const p of ins) {
+      const on = prefs[p.name] !== false;              /* écouté par défaut */
+      const lab = document.createElement('label'); lab.className = 'check';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on;
+      cb.addEventListener('change', () => { prefs[p.name] = cb.checked; savePrefs(); listen(p, cb.checked); status(); });
+      lab.append(cb, document.createTextNode('Écouter ' + (p.name || 'entrée sans nom')));
+      box.append(lab);
+      listen(p, on);
+    }
+    status();
+  }
+  const onState = () => { clearTimeout(timer); timer = setTimeout(refresh, 300); };
+  async function start() {
+    if (!navigator.requestMIDIAccess) { $('rlon').checked = false; $('rlstat').textContent = 'Pas de MIDI dans ce navigateur.'; return; }
+    $('rlstat').textContent = 'Demande d’accès au MIDI…';
+    try {
+      access = await Promise.race([navigator.requestMIDIAccess({ sysex: false }),
+        new Promise((_, r) => setTimeout(() => r(new Error('pas de réponse')), 10000))]);
+    } catch (e) {
+      access = null; $('rlon').checked = false;
+      $('rlstat').textContent = 'Accès MIDI refusé ou sans réponse : vérifie les autorisations du navigateur.';
+      return;
+    }
+    if (!$('rlon').checked) { access = null; return; }   /* décoché pendant l'attente */
+    access.addEventListener('statechange', onState);
+    $('rlfwd').disabled = false;
+    show('— relais démarré —');
+    refresh();
+  }
+  function stop() {
+    releaseHeld();
+    for (const p of listening.values()) p.removeEventListener('midimessage', onMsg);
+    listening.clear();
+    if (access) access.removeEventListener('statechange', onState);
+    clearTimeout(timer);
+    access = null; out = null;
+    $('rlfwd').disabled = true;
+    show('— relais arrêté —');
+    refresh();
+  }
+  $('rlon').addEventListener('change', (e) => { if (e.target.checked) start(); else stop(); });
+  $('rlfwd').addEventListener('change', (e) => { if (!e.target.checked) releaseHeld(); });
+  $('rlclear').addEventListener('click', () => { lines.length = 0; $('rlmon').textContent = ''; });
+  addEventListener('pagehide', releaseHeld);
 })();
 </script>
 </body>
