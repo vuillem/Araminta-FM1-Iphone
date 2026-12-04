@@ -256,10 +256,11 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     <div id="rlins"></div>
     <label class="check"><input type="checkbox" id="rlfwd" checked disabled> Transmettre au FM-1 (décoché : moniteur seul)</label>
     <label class="check"><input type="checkbox" id="rlmix" checked disabled> MIDI Mix : page MIXAGE (pistes 1 à 4)</label>
+    <label class="check"><input type="checkbox" id="rlkbd" checked disabled> Le clavier joue sur la piste active (REC ARM 1 à 4)</label>
     <p id="rlmutes" class="desc"></p>
     <div class="row"><button id="rlclear" type="button">Vider le moniteur</button></div>
     <pre id="rlmon" class="rlmon" aria-live="off"></pre>
-    <p class="hint"><b>Page MIXAGE</b> (MIDI Mix en réglages d’usine) : colonnes 1 à 4 = pistes 1 à 4. Fader = niveau ; potards du haut = panoramique, du milieu = réverb, du bas = delay ; potards du haut des colonnes 5 à 8 = mix du chorus des pistes 1 à 4. MUTE coupe ou rétablit la piste (voyant allumé = la piste joue) ; SOLO maintenu + MUTE met la piste en solo. Il faut MIDI IN sur CH1-4 dans le menu d’Araminta, et le FM-1 connecté en haut de page pour les mutes. Les boutons du MIDI Mix ne jouent plus de notes. Pas encore de rattrapage : un réglage saute à la position du potard au premier mouvement.</p>
+    <p class="hint"><b>Page MIXAGE</b> (MIDI Mix en réglages d’usine). Colonnes 1 à 4 = pistes 1 à 4 : fader = niveau ; potards du haut = panoramique, du milieu = réverb, du bas = delay. Colonnes 5 à 8 = pistes 1 à 4 aussi : fader = FLT (macro filtre d’EDIT) ; potards du haut = mix du chorus, du milieu = DRIVE (si DIST est dans les effets de la piste), du bas = GATE du séquenceur. MASTER = tempo, ± 20 BPM autour du tempo lu au démarrage : amène d’abord le fader au milieu pour le « rattraper ». MUTE coupe ou rétablit la piste (voyant allumé = la piste joue) ; SOLO maintenu + MUTE met la piste en solo ; REC ARM 1 à 4 choisit la piste active (sélectionnée sur le FM-1, voyant allumé), sur laquelle joue le clavier. Il faut MIDI IN sur CH1-4 dans le menu d’Araminta, et le FM-1 connecté en haut de page. FLT, DRIVE, GATE, tempo, mutes et piste active passent en SysEx : moins fluides que les CC. Pas encore de rattrapage pour les autres faders et potards.</p>
     <p class="hint">Les autres contrôleurs cochés (clavier…) sont transmis tels quels au FM-1 : notes, CC, Program Change, pitch bend et aftertouch, sans changer de canal. Le SysEx, l’horloge et Start/Stop ne passent pas. En mode MIDI IN CH1-4 d’Araminta (menu, onglet MIDI), le canal 2 va à la piste 2 ; en mode SEL, tout va à la piste sélectionnée.</p>
   </section>
   </div>
@@ -270,7 +271,7 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     <pre id="log"></pre>
   </details>
   </div></div>
-  <p class="foot">FM-1 Lab 0.11 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  <p class="foot">FM-1 Lab 0.12 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -1416,7 +1417,7 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.11';
+  const VERSION = '0.12';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -2191,47 +2192,61 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
   say(navigator.requestMIDIAccess ? 'Branche le FM-1 puis touche « Connecter le FM-1 ».' : 'Pas de MIDI ici : ouvre la page dans Web MIDI Browser, ou essaie la démo.', navigator.requestMIDIAccess ? '' : 'warn');
   if (/[?&#]demo\b/.test(location.search + location.hash)) connect(true);
   /* accès en lecture pour le relais MIDI (0.11) : la liaison SysEx et son état, sans exposer le reste */
-  window.FM1LAB = { get link() { return state.link; }, get busy() { return !!(state.busy || state.linking); }, log };
+  window.FM1LAB = { get link() { return state.link; }, get busy() { return !!(state.busy || state.linking); }, log,
+    tempo(v) { T.v = v; showTempo(); } };   /* 0.12 : le relais affiche le tempo qu'il a réglé */
 })();
 </script>
 <script>
-/* FM-1 Lab — relais MIDI (0.11) : contrôleurs (MIDI Mix, clavier…) → FM-1, avec moniteur.
+/* FM-1 Lab — relais MIDI (0.12) : contrôleurs (MIDI Mix, clavier…) → FM-1, avec moniteur.
  * Accès MIDI séparé (sans SysEx) pour lire les contrôleurs et envoyer les CC ; les réglages qui demandent du SysEx
- * (mute, solo) passent par la liaison de la page (window.FM1LAB.link), donc par sa file d'attente unique.
- * Les autres contrôleurs : messages de canal transmis tels quels. SysEx, horloge et transport ignorés.
- * MIDI Mix en réglages d'usine (canal 1), page MIXAGE :
- *   colonnes 1-4 = pistes 1-4 : fader → CC 7 (niveau), rangée 1 → CC 10 (pan), rangée 2 → CC 91 (réverb),
- *   rangée 3 → CC 94 (delay), rangée 1 des colonnes 5-8 → CC 93 (mix du chorus) des pistes 1-4 ;
- *   MUTE 1-4 (notes 1, 4, 7, 10) → P_MUTE ON/OFF ; SOLO + MUTE 1-4 (notes 2, 5, 8, 11) → P_MUTE SOLO/ON ;
- *   voyant MUTE allumé = la piste n'est pas coupée. P_MUTE (40) : 0 ON, 1 OFF, 2 SOLO (docs/PARAM_CONTRACT.md). */
+ * passent par la liaison de la page (window.FM1LAB.link), donc par sa file d'attente unique, et seule la dernière
+ * valeur de chaque réglage part (une requête à la fois, côté relais aussi).
+ * MIDI Mix en réglages d'usine (canal 1), page MIXAGE, colonnes 1-4 et 5-8 = pistes 1-4 :
+ *   col. 1-4 : fader → CC 7 (niveau), haut → CC 10 (pan), milieu → CC 91 (réverb), bas → CC 94 (delay)
+ *   col. 5-8 : haut → CC 93 (mix du chorus), fader → P_ED_FLT (5, FLT d'EDIT, -64..63),
+ *              milieu → P_DIST (33, DRIVE 0..127), bas → P_SGATE (32, GATE du séquenceur 1..127)
+ *   MASTER → G_BPM (global 0), ± 20 BPM autour du tempo lu, avec rattrapage
+ *   MUTE 1-4 → P_MUTE (40) ON/OFF ; SOLO + MUTE 1-4 → SOLO/ON ; voyant MUTE allumé = la piste joue
+ *   REC ARM 1-4 → piste active : sélectionnée sur le FM-1, le clavier y joue (canal réécrit), voyant allumé
+ * Ids : firmware/src/core.h et params.c d'Araminta (version du 2 décembre 2026). */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const RE = /fm-?1|felucca|araminta/i, MIX = /midi ?mix/i;
   const SKEY = 'fm1-lab:relay:v1';
-  const P_MUTE = 40, ON = 0, OFF = 1, SOLO = 2;
+  const P_ED_FLT = 5, P_SGATE = 32, P_DIST = 33, P_MUTE = 40, G_BPM = 0, ON = 0, OFF = 1, SOLO = 2;
+  const SPAN = 20;                                     /* plage du fader MASTER : tempo de départ ± 20 BPM */
   const prefs = (() => { try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; } })();
   const savePrefs = () => { try { localStorage.setItem(SKEY, JSON.stringify(prefs)); } catch (e) { /* tant pis */ } };
   const portsOf = (m) => { const a = []; try { if (m && m.forEach) m.forEach((p) => a.push(p)); } catch (e) { /* rien */ } return a; };
 
-  /* table MIDI Mix (usine) : CC reçu → [piste 0..3, CC Araminta, nom] */
+  /* CC du MIDI Mix (usine) → CC Araminta : [piste 0..3, CC, nom] */
   const MIXCC = {};
   [19, 23, 27, 31].forEach((c, t) => { MIXCC[c] = [t, 7, 'niveau']; });
   [16, 20, 24, 28].forEach((c, t) => { MIXCC[c] = [t, 10, 'pan']; });
   [17, 21, 25, 29].forEach((c, t) => { MIXCC[c] = [t, 91, 'réverb']; });
   [18, 22, 26, 30].forEach((c, t) => { MIXCC[c] = [t, 94, 'delay']; });
   [46, 50, 54, 58].forEach((c, t) => { MIXCC[c] = [t, 93, 'chorus']; });
-  const MUTE_N = [1, 4, 7, 10], SOLO_N = [2, 5, 8, 11];
+  /* CC du MIDI Mix → paramètre de piste en SysEx : [piste, id, conversion, nom] */
+  const MIXPX = {};
+  [49, 53, 57, 61].forEach((c, t) => { MIXPX[c] = [t, P_ED_FLT, (v) => v - 64, 'FLT']; });
+  [47, 51, 55, 59].forEach((c, t) => { MIXPX[c] = [t, P_DIST, (v) => v, 'DRIVE']; });
+  [48, 52, 56, 60].forEach((c, t) => { MIXPX[c] = [t, P_SGATE, (v) => Math.max(1, v), 'GATE']; });
+  const MASTER = 62;
+  const MUTE_N = [1, 4, 7, 10], SOLO_N = [2, 5, 8, 11], REC_N = [3, 6, 9, 12];
 
   let access = null, out = null, mixOut = null, sent = 0, timer = 0, painting = false, poll = 0, polling = false;
   const listening = new Map();          /* id → port écouté */
   const held = new Map();               /* notes tenues transmises : "statut:note" → [statut, note] */
   const lines = [];
   const mute = [null, null, null, null];/* P_MUTE connu de chaque piste (null = inconnu) */
-  const shown = [null, null, null, null];
+  const shown = {};                      /* voyant → allumé ? (pour n'envoyer que les changements) */
+  let active = null;                    /* piste active 0..3 */
+  const tempo = { center: null, cur: null, caught: false, last: null, warned: 0 };
 
   const translate = () => $('rlmix').checked;
   const forward = () => $('rlfwd').checked;
+  const kbdFollow = () => $('rlkbd').checked;
   const link = () => (window.FM1LAB && window.FM1LAB.link) || null;
 
   function describe(d) {
@@ -2254,17 +2269,17 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
   }
   function status() {
     const s = $('rlstat');
-    if (!access) { s.textContent = 'Relais arrêté.'; return; }
+    if (!access) { s.textContent = 'Relais arrêté.'; $('rlmutes').textContent = ''; return; }
     const n = listening.size;
     s.textContent = (out ? `FM-1 : ${out.name}` : 'Aucun FM-1 détecté : moniteur seul') +
       ` · ${n} entrée${n > 1 ? 's' : ''} écoutée${n > 1 ? 's' : ''} · ${sent} message${sent > 1 ? 's' : ''} transmis` +
       (translate() ? ' · MIDI Mix : page MIXAGE' : '');
-    const m = $('rlmutes');
-    m.textContent = translate() && access
-      ? 'Pistes : ' + mute.map((v, t) => `${t + 1} ${v == null ? '?' : v === OFF ? 'coupée' : v === SOLO ? 'solo' : 'joue'}`).join(' · ')
+    $('rlmutes').textContent = translate()
+      ? 'Pistes : ' + mute.map((v, t) => `${t + 1} ${v == null ? '?' : v === OFF ? 'coupée' : v === SOLO ? 'solo' : 'joue'}${t === active ? ' (active)' : ''}`).join(' · ') +
+        (tempo.cur != null ? ` · tempo ${tempo.cur} BPM${tempo.caught ? '' : ' (fader MASTER à rattraper)'}` : '')
       : '';
   }
-  function track(d) {                    /* mémorise les notes tenues pour pouvoir les relâcher à l'arrêt */
+  function track(d) {                    /* mémorise les notes tenues pour pouvoir les relâcher */
     const t = d[0] & 0xF0, k = ((d[0] & 0x0F) | 0x80) + ':' + d[1];
     if (t === 0x90 && d[2]) held.set(k, [(d[0] & 0x0F) | 0x80, d[1]]);
     else if (t === 0x80 || t === 0x90) held.delete(k);
@@ -2273,55 +2288,128 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     if (!out || !forward()) return false;
     try { out.send(d); sent++; track(d); return true; } catch (err) { show('envoi impossible : ' + (err && err.message || err)); return false; }
   }
+  function releaseHeld() {
+    if (out) for (const [st, note] of held.values()) { try { out.send([st, note, 0]); } catch (e) { /* port parti */ } }
+    held.clear();
+  }
 
-  /* ---------- voyants MUTE du MIDI Mix : note on canal 1, vélocité 127 = allumé, 0 = éteint ---------- */
+  /* ---------- SysEx : une requête à la fois, dernière valeur seulement ---------- */
+  const pend = new Map();                /* clé → fonction async */
+  let pumping = false;
+  function queue(key, fn) { pend.set(key, fn); pump(); }
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    try {
+      while (pend.size) {
+        const [k, fn] = pend.entries().next().value;
+        pend.delete(k);
+        try { await fn(); } catch (e) { show(`${k} : ${e && e.message || e}`); }
+      }
+    } finally { pumping = false; }
+  }
+
+  /* ---------- voyants du MIDI Mix : note on canal 1, vélocité 127 = allumé, 0 = éteint ---------- */
+  function led(note, lit, force) {
+    if (!mixOut) return;
+    if (!force && shown[note] === lit) return;
+    try { mixOut.send([0x90, note, lit ? 127 : 0]); shown[note] = lit; } catch (e) { /* port parti */ }
+  }
   function leds(force) {
     if (!mixOut || !translate()) return;
     for (let t = 0; t < 4; t++) {
-      const lit = mute[t] != null && mute[t] !== OFF;
-      if (!force && shown[t] === lit) continue;
-      try { mixOut.send([0x90, MUTE_N[t], lit ? 127 : 0]); shown[t] = lit; } catch (e) { /* port parti */ }
+      led(MUTE_N[t], mute[t] != null && mute[t] !== OFF, force);
+      led(REC_N[t], active === t, force);
     }
   }
   function ledsOff() {
     if (!mixOut) return;
-    for (let t = 0; t < 4; t++) { try { mixOut.send([0x90, MUTE_N[t], 0]); } catch (e) { /* port parti */ } shown[t] = null; }
+    for (const n of [...MUTE_N, ...REC_N]) led(n, false, true);
+    for (const k of Object.keys(shown)) delete shown[k];
   }
 
-  /* ---------- état mute lu sur le FM-1 (TRACK : mute booléen ; TRACK_PARAM 40 pour distinguer SOLO) ---------- */
-  async function readMutes() {
+  /* ---------- état lu sur le FM-1 ---------- */
+  async function readState() {
     const L = link();
     if (!L || !window.LAB) return false;
     for (let t = 0; t < 4; t++) {
       try { mute[t] = await window.LAB.getParam(L, t, P_MUTE); } catch (e) { mute[t] = null; }
     }
+    try { const ti = await window.LAB.trackInfo(L); if (ti.sel >= 0 && ti.sel < 4) active = ti.sel; } catch (e) { /* plus tard */ }
+    try { const b = await window.LAB.getGlobal(L, G_BPM); tempo.center = tempo.cur = b; tempo.caught = false; tempo.last = null; } catch (e) { /* plus tard */ }
     leds(); status();
     return true;
   }
-  async function pollMutes() {           /* toutes les 2 s, si la page n'est pas occupée : suit les mutes faits sur le FM-1 */
-    if (polling || !access || !translate()) return;
+  async function pollState() {           /* toutes les 2 s, si la page n'est pas occupée : suit le FM-1 */
+    if (polling || pumping || !access || !translate()) return;
     const L = link();
     if (!L || (window.FM1LAB && window.FM1LAB.busy)) return;
     polling = true;
     try {
-      if (mute.some((v) => v == null)) { await readMutes(); return; }
+      if (mute.some((v) => v == null) || tempo.center == null) { await readState(); return; }
       const ti = await window.LAB.trackInfo(L);
       ti.tracks.slice(0, 4).forEach((x, t) => {
         if (x.mute) mute[t] = OFF;
         else if (mute[t] === OFF) mute[t] = ON;      /* TRACK ne distingue pas ON de SOLO : on garde SOLO s'il était connu */
       });
+      if (ti.sel >= 0 && ti.sel < 4 && ti.sel !== active) { releaseHeld(); active = ti.sel; }   /* piste choisie sur le FM-1 */
       leds(); status();
     } catch (e) { /* FM-1 occupé ou débranché : on réessaiera */ } finally { polling = false; }
   }
-  async function setMute(t, v) {
-    const L = link();
-    if (!L) { show('mute : connecte d’abord le FM-1 (« Connecter le FM-1 »)'); return; }
+  function needLink(what) {
+    if (link()) return true;
+    show(`${what} : connecte d’abord le FM-1 (« Connecter le FM-1 »)`);
+    return false;
+  }
+  function setMute(t, v) {
+    if (!needLink('mute')) return;
     if (!forward()) { show(`mute piste ${t + 1} : non envoyé (moniteur seul)`); return; }
-    try {
-      mute[t] = await window.LAB.setParam(L, t, P_MUTE, v);
-      if (v !== SOLO && mute.some((x) => x === SOLO)) await readMutes();   /* un solo change l'écoute des autres pistes */
-    } catch (e) { show(`mute piste ${t + 1} : ${e.message || e}`); }
-    leds(); status();
+    queue(`mute ${t + 1}`, async () => {
+      mute[t] = await window.LAB.setParam(link(), t, P_MUTE, v);
+      if (v !== SOLO && mute.some((x) => x === SOLO)) {
+        for (let u = 0; u < 4; u++) mute[u] = await window.LAB.getParam(link(), u, P_MUTE);   /* un solo change l'écoute des autres */
+      }
+      leds(); status();
+    });
+  }
+  function setActive(t) {
+    if (!needLink('piste active')) return;
+    releaseHeld();
+    active = t; leds(); status();
+    if (!forward()) return;
+    queue('piste active', async () => { await window.LAB.track(link(), t); });
+  }
+  function setTrackParam(t, id, v, what) {
+    if (!needLink(what)) return;
+    if (!forward()) return;
+    queue(`piste ${t + 1} ${what}`, async () => { await window.LAB.setParam(link(), t, id, v); });
+  }
+  function onMaster(value) {
+    if (!needLink('tempo')) return;
+    if (tempo.center == null) { show('tempo : pas encore lu sur le FM-1, réessaie dans 2 s'); return; }
+    const lo = Math.max(40, tempo.center - SPAN), hi = Math.min(240, tempo.center + SPAN);
+    const bpm = Math.round(lo + (value * (hi - lo)) / 127);
+    if (!tempo.caught) {                                 /* rattrapage : le fader doit passer par le tempo actuel */
+      const at = ((tempo.cur - lo) * 127) / (hi - lo);
+      const crossed = tempo.last != null && (tempo.last - at) * (value - at) <= 0;
+      tempo.last = value;
+      if (Math.abs(value - at) > 2 && !crossed) {
+        if (Date.now() - tempo.warned > 1500) { tempo.warned = Date.now(); show(`tempo ${tempo.cur} BPM : ${value < at ? 'monte' : 'descends'} le fader MASTER pour le rattraper`); }
+        status();
+        return;
+      }
+      tempo.caught = true;
+      show(`tempo : fader MASTER rattrapé (${lo}–${hi} BPM)`);
+    }
+    if (bpm === tempo.cur) return;
+    tempo.cur = bpm;
+    show(`MASTER → tempo ${bpm} BPM${forward() ? '' : ' (non envoyé)'}`);
+    status();
+    if (!forward()) return;
+    queue('tempo', async () => {
+      const v = await window.LAB.setGlobal(link(), G_BPM, tempo.cur);
+      try { window.FM1LAB.tempo(v); } catch (e) { /* affichage de la page */ }
+    });
   }
 
   /* ---------- traduction du MIDI Mix (page MIXAGE) ---------- */
@@ -2329,20 +2417,26 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     const st = d[0] & 0xF0;
     if ((d[0] & 0x0F) !== 0) { show(`${name} · can. ${(d[0] & 0x0F) + 1} · ${describe(d)} · ignoré (le MIDI Mix doit être sur le canal 1)`); return; }
     if (st === 0xB0) {
-      const m = MIXCC[d[1]];
-      if (!m) { show(`${name} · ${describe(d)} · libre`); return; }
-      const [t, cc, what] = m, ok = send([0xB0 | t, cc, d[2]]);
-      show(`${name} · ${describe(d)} → piste ${t + 1} ${what} = ${d[2]}${ok ? '' : ' (non envoyé)'}`);
+      const m = MIXCC[d[1]], x = MIXPX[d[1]];
+      if (m) {
+        const [t, cc, what] = m, ok = send([0xB0 | t, cc, d[2]]);
+        show(`${name} · ${describe(d)} → piste ${t + 1} ${what} = ${d[2]}${ok ? '' : ' (non envoyé)'}`);
+      } else if (x) {
+        const [t, id, conv, what] = x, v = conv(d[2]);
+        show(`${name} · ${describe(d)} → piste ${t + 1} ${what} = ${v}${forward() ? '' : ' (non envoyé)'}`);
+        setTrackParam(t, id, v, what);
+      } else if (d[1] === MASTER) onMaster(d[2]);
+      else show(`${name} · ${describe(d)} · libre`);
       return;
     }
     if (st === 0x90 && d[2]) {
-      const mi = MUTE_N.indexOf(d[1]), si = SOLO_N.indexOf(d[1]);
+      const mi = MUTE_N.indexOf(d[1]), si = SOLO_N.indexOf(d[1]), ri = REC_N.indexOf(d[1]);
       if (mi >= 0) { const v = mute[mi] === OFF ? ON : OFF; show(`${name} · MUTE ${mi + 1} → piste ${mi + 1} ${v === OFF ? 'coupée' : 'rétablie'}`); setMute(mi, v); return; }
       if (si >= 0) { const v = mute[si] === SOLO ? ON : SOLO; show(`${name} · SOLO + MUTE ${si + 1} → piste ${si + 1} ${v === SOLO ? 'en solo' : 'sans solo'}`); setMute(si, v); return; }
+      if (ri >= 0) { show(`${name} · REC ARM ${ri + 1} → piste ${ri + 1} active`); setActive(ri); return; }
       if (d[1] === 25 || d[1] === 26) { show(`${name} · BANK ${d[1] === 25 ? 'LEFT' : 'RIGHT'} · une seule page pour l’instant (MIXAGE)`); return; }
       if (d[1] === 27) return;                       /* SOLO seul : c'est la touche de bascule, rien à faire */
       show(`${name} · ${describe(d)} · libre`);
-      return;
     }
     /* relâchements et le reste : rien, pour que les boutons ne jouent jamais de notes sur le FM-1 */
   }
@@ -2352,8 +2446,12 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     if (!d || !d.length || d[0] < 0x80 || d[0] >= 0xF0) return;   /* SysEx, horloge, transport : ignorés */
     const port = e.currentTarget || e.target || {}, name = port.name || '?';
     if (translate() && MIX.test(name)) { fromMix(d, name); status(); return; }
-    const ok = send(d);
-    show(`${name} · can. ${(d[0] & 0x0F) + 1} · ${describe(d)}${ok ? ' → FM-1' : ''}`);
+    let m = d;
+    if (translate() && kbdFollow() && active != null && (d[0] & 0x0F) !== active) {   /* le clavier suit la piste active */
+      m = Uint8Array.from(d); m[0] = (d[0] & 0xF0) | active;
+    }
+    const ok = send(m);
+    show(`${name} · can. ${(d[0] & 0x0F) + 1}${m !== d ? ` → ${active + 1}` : ''} · ${describe(d)}${ok ? ' → FM-1' : ''}`);
     status();
   }
   function listen(p, on) {
@@ -2367,10 +2465,6 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
       listening.delete(p.id);
     }
   }
-  function releaseHeld() {
-    if (out) for (const [st, note] of held.values()) { try { out.send([st, note, 0]); } catch (e) { /* port parti */ } }
-    held.clear();
-  }
   function refresh() {
     const box = $('rlins');
     box.textContent = '';
@@ -2379,7 +2473,7 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     if (out && o !== out) releaseHeld();
     out = o;
     const mo = portsOf(access.outputs).find((p) => MIX.test(p.name || '') && p.state !== 'disconnected') || null;
-    if (mo !== mixOut) { mixOut = mo; shown.fill(null); }
+    if (mo !== mixOut) { mixOut = mo; for (const k of Object.keys(shown)) delete shown[k]; }
     const ins = portsOf(access.inputs).filter((p) => !RE.test(p.name || '') && p.state !== 'disconnected');
     for (const [id, p] of listening) if (!ins.some((q) => q.id === id)) { p.removeEventListener('midimessage', onMsg); listening.delete(id); }
     if (!ins.length) {
@@ -2415,32 +2509,35 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     if (!$('rlon').checked) return;                    /* décoché pendant l'attente */
     access = acc;
     access.addEventListener('statechange', onState);
-    $('rlfwd').disabled = false; $('rlmix').disabled = false;
+    for (const id of ['rlfwd', 'rlmix', 'rlkbd']) $(id).disabled = false;
     show('— relais démarré —');
     refresh();
-    if (translate()) { if (!(await readMutes())) show('MIDI Mix : connecte le FM-1 pour lire et piloter les mutes.'); }
-    clearInterval(poll); poll = setInterval(pollMutes, 2000);
+    if (translate() && !(await readState())) show('MIDI Mix : connecte le FM-1 pour les mutes, la piste active, FLT, DRIVE, GATE et le tempo.');
+    clearInterval(poll); poll = setInterval(pollState, 2000);
   }
   function stop() {
     releaseHeld(); ledsOff();
-    clearInterval(poll); poll = 0;
+    clearInterval(poll); poll = 0; pend.clear();
     for (const p of listening.values()) p.removeEventListener('midimessage', onMsg);
     listening.clear();
     if (access) access.removeEventListener('statechange', onState);
     clearTimeout(timer);
-    access = null; out = null; mixOut = null; mute.fill(null);
-    $('rlfwd').disabled = true; $('rlmix').disabled = true;
+    access = null; out = null; mixOut = null; mute.fill(null); active = null;
+    Object.assign(tempo, { center: null, cur: null, caught: false, last: null });
+    for (const id of ['rlfwd', 'rlmix', 'rlkbd']) $(id).disabled = true;
     show('— relais arrêté —');
     refresh();
   }
   $('rlmix').checked = prefs.__mix !== false;
+  $('rlkbd').checked = prefs.__kbd !== false;
   $('rlon').addEventListener('change', (e) => { if (e.target.checked) start(); else stop(); });
   $('rlfwd').addEventListener('change', (e) => { if (!e.target.checked) releaseHeld(); });
   $('rlmix').addEventListener('change', (e) => {
     prefs.__mix = e.target.checked; savePrefs();
-    if (e.target.checked) { readMutes(); leds(true); } else ledsOff();
+    if (e.target.checked) { readState(); leds(true); } else ledsOff();
     status();
   });
+  $('rlkbd').addEventListener('change', (e) => { prefs.__kbd = e.target.checked; savePrefs(); releaseHeld(); });
   $('rlclear').addEventListener('click', () => { lines.length = 0; $('rlmon').textContent = ''; });
   addEventListener('pagehide', () => { releaseHeld(); ledsOff(); });
   status();
