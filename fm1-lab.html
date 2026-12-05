@@ -271,7 +271,7 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     <div id="rlgrid" class="rlgrid"></div>
     <div class="row"><button id="rlclear" type="button">Vider le moniteur</button></div>
     <pre id="rlmon" class="rlmon" aria-live="off"></pre>
-    <p class="hint"><b>MIDI Mix</b> (réglages d’usine) : BANK LEFT / RIGHT passe de MIXAGE à PISTE 1, 2, 3, 4 ; la page en cours s’affiche dans le badge en bas à droite et dans le tableau ci-dessus. <b>MIXAGE</b> : colonnes 1 à 4 = pistes 1 à 4 (fader niveau ; potards pan, réverb, delay) ; colonnes 5 à 8 = pistes 1 à 4 aussi (fader enveloppe → filtre ; potards chorus, distorsion, GATE) ; MUTE coupe la piste (voyant allumé = elle joue), SOLO maintenu + MUTE la met en solo, REC ARM 1 à 4 choisit la piste active. <b>PISTE n</b> (la piste devient active) : une catégorie par colonne — 1-2 moteur, 3 enveloppe, 4 enveloppe → modulation et glide, 5 LFO, 6 LFO → modulation, 7 arpégiateur (MUTE 7 : marche / arrêt), 8 transposition, swing et GATE. Les noms dépendent du moteur de la piste (bulle d’aide sur chaque case). Rattrapage : au premier mouvement, le relais lit la valeur sur le FM-1 ; tant qu’une flèche ↑ ou ↓ s’affiche, tourne dans ce sens jusqu’à « attraper » la valeur. MASTER = tempo sur toutes les pages (± 20 BPM, rattrapé lui aussi). Il faut MIDI IN sur CH1-4 et le FM-1 connecté en haut de page.</p>
+    <p class="hint"><b>MIDI Mix</b> (réglages d’usine) : BANK LEFT / RIGHT passe de SÉQUENCEUR à MIXAGE puis PISTE 1, 2, 3, 4 ; la page s’affiche dans le badge en bas à droite et dans le tableau ci-dessus. <b>SÉQUENCEUR</b> : 8 colonnes = 8 pas ; SOLO maintenu + BANK fait glisser la fenêtre de 8 pas ; SOLO + MUTE 1 à 4 choisit la piste. Piste mélodique : MUTE pose ou retire la note (celle du pas précédent), REC ARM lie le pas au suivant, SOLO + REC ARM met l’accent ; potard du haut = hauteur dans la gamme, milieu = probabilité, bas = ratchet, fader = vélocité. Piste DRUM-X : SOLO + REC ARM 1 à 8 choisit la voie (KICK… BELL) ; MUTE pose la frappe, REC ARM l’accent ; potards du haut = les 8 réglages du kit ; probabilité, ratchet et vélocité valent pour tout le pas. Avec SOLO maintenu, les voyants montrent la piste (MUTE) et la voie (REC ARM). <b>MIXAGE</b> : colonnes 1 à 4 = pistes 1 à 4 (fader niveau ; potards pan, réverb, delay) ; colonnes 5 à 8 = pistes 1 à 4 aussi (fader enveloppe → filtre ; potards chorus, distorsion, GATE) ; MUTE coupe la piste, SOLO + MUTE la met en solo, REC ARM 1 à 4 choisit la piste active. <b>PISTE n</b> (la piste devient active) : 1-2 moteur, 3 enveloppe, 4 enveloppe → modulation et glide, 5 LFO, 6 LFO → modulation, 7 arpégiateur (MUTE 7 marche / arrêt, REC ARM 7 maintien), 8 transposition, swing et GATE ; sur une piste DRUM-X, les potards des colonnes 1 à 3 règlent le kit et les 8 faders les niveaux des voies. Rattrapage partout sauf sur MIXAGE : tant qu’une flèche ↑ ou ↓ s’affiche, tourne dans ce sens. MASTER = tempo. Il faut MIDI IN sur CH1-4 et le FM-1 connecté en haut de page.</p>
     <p class="hint">Les autres contrôleurs cochés (clavier…) sont transmis tels quels au FM-1 : notes, CC, Program Change, pitch bend et aftertouch, sans changer de canal. Le SysEx, l’horloge et Start/Stop ne passent pas. En mode MIDI IN CH1-4 d’Araminta (menu, onglet MIDI), le canal 2 va à la piste 2 ; en mode SEL, tout va à la piste sélectionnée.</p>
   </section>
   </div>
@@ -283,7 +283,7 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
   </details>
   </div></div>
   <div id="rlbadge" hidden aria-live="polite"></div>
-  <p class="foot">FM-1 Lab 0.14 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
+  <p class="foot">FM-1 Lab 0.16 — prototype indépendant, non officiel, pour le firmware Araminta du M-VAVE FM-1.</p>
 </main>
 <script>
 /* Araminta Pocket — noyau du protocole (sans DOM).
@@ -1429,7 +1429,7 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
 (function () {
   'use strict';
   const AP = window.AP, LAB = window.LAB, SIM = window.APSim;
-  const VERSION = '0.14';
+  const VERSION = '0.16';
   const $ = (id) => document.getElementById(id);
   const state = { access: null, link: null, inPort: null, outPort: null, info: null, demo: false, busy: false, linking: false,
     params: [], ptrack: null, lenId: null, undo: null };
@@ -2209,11 +2209,19 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
 })();
 </script>
 <script>
-/* FM-1 Lab — relais MIDI (0.14) : contrôleurs (MIDI Mix, clavier…) → FM-1, avec moniteur.
+/* FM-1 Lab — relais MIDI (0.16) : contrôleurs (MIDI Mix, clavier…) → FM-1, avec moniteur.
  * Accès MIDI séparé (sans SysEx) pour lire les contrôleurs et envoyer les CC ; les réglages qui demandent du SysEx
  * passent par la liaison de la page (window.FM1LAB.link), donc par sa file d'attente unique, une requête à la fois,
  * et seule la dernière valeur de chaque réglage part.
- * MIDI Mix en réglages d'usine (canal 1). BANK LEFT / RIGHT : MIXAGE ⇄ PISTE 1 → PISTE 4.
+ * MIDI Mix en réglages d'usine (canal 1). BANK LEFT / RIGHT : SÉQUENCEUR ⇄ MIXAGE ⇄ PISTE 1 → PISTE 4.
+ * SÉQUENCEUR (0.16) : 8 colonnes = 8 pas d'une fenêtre ; SOLO + BANK fait glisser la fenêtre ; SOLO + MUTE 1-4 choisit
+ *   la piste (elle devient active). Piste mélodique : MUTE pose ou retire la note (note du pas précédent, sinon do 4),
+ *   REC ARM lie le pas au suivant (le suivant devient TIE), SOLO + REC ARM met l'accent ; fader vélocité, haut hauteur
+ *   (dans la gamme de la piste), milieu probabilité, bas ratchet. Piste DRUM-X : SOLO + REC ARM 1-8 choisit la voie,
+ *   MUTE pose la frappe de la voie, REC ARM son accent ; fader vélocité, milieu probabilité, bas ratchet (pour tout le
+ *   pas), haut = les 8 réglages du kit (E0..E7 : MRPH TUNE TONE DECY NOIS FM FOLD DRV), pour tout le kit.
+ *   Pas : TRACK_STEP (30) ; voies et accents : masques hit / acc (web/EDITOR_PROTOCOL.md, « v5: the drum grid »).
+ * PISTE n d'une piste DRUM-X : potards des colonnes 1-3 = les 8 réglages du kit, faders 1-8 = niveaux des voies (83..90).
  * MIXAGE, colonnes 1-4 et 5-8 = pistes 1-4 :
  *   col. 1-4 : fader → CC 7 (niveau), haut → CC 10 (pan), milieu → CC 91 (réverb), bas → CC 94 (delay)
  *   col. 5-8 : haut → CC 93 (mix du chorus), fader → P_ED_FLT (5, enveloppe → filtre),
@@ -2221,7 +2229,7 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
  *   MUTE 1-4 → P_MUTE (40) ; SOLO + MUTE → solo ; REC ARM 1-4 → piste active
  * PISTE n (la piste n devient active) : colonne = catégorie, valeurs lues sur le FM-1 et rattrapées :
  *   1-2 moteur (E0..E7), 3 enveloppe, 4 enveloppe → modulation + glide, 5 LFO, 6 LFO → modulation,
- *   7 arpégiateur (MUTE 7 : marche / arrêt), 8 transposition, swing, GATE.
+ *   7 arpégiateur (MUTE 7 : marche / arrêt ; REC ARM 7 : maintien, P_AHOLD 23), 8 transposition, swing, GATE.
  * MASTER → tempo (G_BPM), ± 20 BPM autour du tempo lu, avec rattrapage, sur toutes les pages.
  * Ids : firmware/src/core.h et params.c d'Araminta (version du 2 décembre 2026). */
 (function () {
@@ -2229,8 +2237,14 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
   const $ = (id) => document.getElementById(id);
   const RE = /fm-?1|felucca|araminta/i, MIX = /midi ?mix/i;
   const SKEY = 'fm1-lab:relay:v1';
-  const P_ED_FLT = 5, P_SGATE = 32, P_DIST = 33, P_IDMIX = 98, P_MUTE = 40, P_AMODE = 17, P_GLIDE = 38, G_BPM = 0;
+  const P_ED_FLT = 5, P_SGATE = 32, P_DIST = 33, P_IDMIX = 98, P_MUTE = 40, P_AMODE = 17, P_AHOLD = 23, P_GLIDE = 38, G_BPM = 0;
   const ON = 0, OFF = 1, SOLO = 2;
+  const P_ROOT = 25, P_SCALE = 26, P_SLEN = 29, P_LN0 = 83, ENG_DRUMX = 10, NOTE = 0, TIE = 1, REST = 2;
+  const LANES = ['KICK', 'SNARE', 'CLAP', 'HAT CL', 'HAT OP', 'TOM', 'RIM', 'BELL'];
+  /* masques des gammes d'Araminta (firmware/src/seq.c, SCALE_MASK), dans l'ordre de P_SCALE */
+  const SCALE_MASK = [0xAB5, 0x5AD, 0x6AD, 0x6B5, 0x295, 0x4A9, 0x9AD, 0x5AB, 0xAD5, 0x56B, 0xAAD, 0x4E9, 0x555, 0x6DB, 0xB6D];
+  const NOTE_NAMES = ['do', 'do#', 'ré', 'ré#', 'mi', 'fa', 'fa#', 'sol', 'sol#', 'la', 'la#', 'si'];
+  const noteName = (n) => `${NOTE_NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
   const SPAN = 20;                                     /* plage du fader MASTER : tempo de départ ± 20 BPM */
   const prefs = (() => { try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; } })();
   const savePrefs = () => { try { localStorage.setItem(SKEY, JSON.stringify(prefs)); } catch (e) { /* tant pis */ } };
@@ -2258,8 +2272,14 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
 
   /* ---------- pages PISTE : id de paramètre par [colonne][rangée] ; null = libre ; 'glide' = CC 5 ---------- */
   const PE0 = () => (window.FM1LAB && window.FM1LAB.info && window.FM1LAB.info.pE0) || 119;
-  const TRACKMAP = () => {
+  const isKit = (t) => engines[t] === ENG_DRUMX;
+  const TRACKMAP = (t) => {
     const e = PE0();
+    if (isKit(t)) {                     /* DRUM-X : le kit sur les potards 1-3, les niveaux des voies sur les 8 faders */
+      return [[e, e + 1, e + 2, P_LN0], [e + 3, e + 4, e + 5, P_LN0 + 1], [e + 6, e + 7, null, P_LN0 + 2],
+        [null, null, null, P_LN0 + 3], [9, 10, 12, P_LN0 + 4], [13, 15, 16, P_LN0 + 5],
+        [P_AMODE, 18, 19, P_LN0 + 6], [28, 31, null, P_LN0 + 7]];
+    }
     return [[e, e + 1, e + 2, e + 6], [e + 3, e + 4, e + 5, e + 7],
       [1, 2, 4, 3],                     /* enveloppe : ATK DEC REL | SUS */
       [5, 6, 7, P_GLIDE],               /* enveloppe → filtre, hauteur, timbre | glide */
@@ -2269,6 +2289,7 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
       [28, 31, null, P_SGATE]];         /* transposition, swing | GATE */
   };
   const CATNAME = ['Moteur', 'Moteur', 'Enveloppe', 'Env. → mod.', 'LFO', 'LFO → mod.', 'Arpégiateur', 'Séquence'];
+  const CATKIT = ['Kit', 'Kit', 'Kit', '—', 'LFO', 'LFO → mod.', 'Arpégiateur', 'Séquence'];
 
   let access = null, out = null, mixOut = null, sent = 0, timer = 0, painting = false, poll = 0, polling = false;
   const listening = new Map();          /* id → port écouté */
@@ -2277,11 +2298,15 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
   const mute = [null, null, null, null];/* P_MUTE connu de chaque piste (null = inconnu) */
   const shown = {};                      /* voyant → allumé ? */
   let active = null, fmSel = null;      /* piste active ; piste sélectionnée sur le FM-1 (connue) */
-  let page = 0;                         /* 0 MIXAGE, 1..4 PISTE 1..4 */
+  let page = 0;                         /* -1 SÉQUENCEUR, 0 MIXAGE, 1..4 PISTE 1..4 */
+  let soloHeld = false;                 /* touche SOLO enfoncée (note 27) */
+  /* page SÉQUENCEUR : piste, fenêtre de 8 pas, longueur, pas connus, voie DRUM-X par piste, contrôles par colonne */
+  const seq = { t: 0, win: 0, len: 16, root: 0, scale: 0, kit: false, steps: [new Map(), new Map(), new Map(), new Map()],
+    lane: [0, 0, 0, 0], sc: [], loaded: false };
   const engines = [null, null, null, null];
   const descCache = new Map();          /* "moteur:id" → desc */
   let ctl = {};                         /* CC → état du contrôle de la page de piste en cours */
-  const arp = [null, null, null, null], arpLast = [1, 1, 1, 1];
+  const arp = [null, null, null, null], arpLast = [1, 1, 1, 1], ahold = [null, null, null, null];
   const tempo = { center: null, cur: null, caught: false, last: null, warned: 0 };
 
   const translate = () => $('rlmix').checked;
@@ -2289,7 +2314,13 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
   const kbdFollow = () => $('rlkbd').checked;
   const link = () => (window.FM1LAB && window.FM1LAB.link) || null;
   const engName = (t) => { const i = window.FM1LAB && window.FM1LAB.info; return (i && i.engines && engines[t] != null && i.engines[engines[t]]) || ''; };
-  const pageName = () => (page === 0 ? 'MIXAGE' : `PISTE ${page}${engName(page - 1) ? ' · ' + engName(page - 1) : ''}`);
+  const pageName = () => {
+    if (page === -1) {
+      const a = seq.win + 1, b = Math.min(seq.win + 8, seq.len);
+      return `SÉQUENCEUR · piste ${seq.t + 1}${seq.kit ? ' · ' + LANES[seq.lane[seq.t]] : ''} · pas ${a}–${b}/${seq.len}`;
+    }
+    return page === 0 ? 'MIXAGE' : `PISTE ${page}${engName(page - 1) ? ' · ' + engName(page - 1) : ''}`;
+  };
 
   function describe(d) {
     const t = d[0] & 0xF0;
@@ -2364,7 +2395,11 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     for (let c = 0; c < 8; c++) {
       let m = false, r = false;
       if (page === 0 && c < 4) { m = mute[c] != null && mute[c] !== OFF; r = active === c; }
-      if (page > 0 && c === 6) m = !!arp[page - 1];
+      if (page > 0 && c === 6) { m = !!arp[page - 1]; r = !!ahold[page - 1]; }
+      if (page === -1) {
+        if (soloHeld) { m = c === seq.t; r = seq.kit && c === seq.lane[seq.t]; }   /* SOLO tenu : piste et voie choisies */
+        else { const s = stepAt(seq.win + c); m = stepOn(s); r = stepRec(seq.win + c); }
+      }
       led(MUTE_N[c], m, force); led(REC_N[c], r, force);
     }
   }
@@ -2387,13 +2422,20 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     const tb = document.createElement('table');
     const head = tb.insertRow();
     head.insertCell().textContent = '';
-    for (let c = 0; c < 8; c++) { const th = document.createElement('th'); th.textContent = page === 0 ? `${c + 1}` : `${c + 1} ${CATNAME[c]}`; head.append(th); }
+    const cats = page > 0 && isKit(page - 1) ? CATKIT : CATNAME;
+    for (let c = 0; c < 8; c++) {
+      const th = document.createElement('th');
+      if (page === -1) { const i = seq.win + c, s = stepAt(i); th.textContent = i < seq.len ? `pas ${i + 1}${stepOn(s) ? ' ●' : ''}` : '—'; }
+      else th.textContent = page === 0 ? `${c + 1}` : `${c + 1} ${cats[c]}`;
+      head.append(th);
+    }
     for (let r = 0; r < 4; r++) {
       const tr = tb.insertRow();
       const th = document.createElement('th'); th.textContent = ROWS[r]; tr.append(th);
       for (let c = 0; c < 8; c++) {
         const td = tr.insertCell();
         if (page === 0) { td.textContent = MIXGRID[c][r]; continue; }
+        if (page === -1) { seqCell(td, c, r); continue; }
         const k = ctl[COLS[c][r]];
         if (!k) { td.textContent = '—'; td.className = 'off'; continue; }
         const lab = k.desc ? (k.desc.label || '—') : '…';
@@ -2441,12 +2483,14 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
         if (engines[t] !== x.engine) {                   /* moteur changé sur le FM-1 : la page de cette piste se recharge */
           engines[t] = x.engine;
           if (page === t + 1) enterPage(page, true);
+          if (page === -1 && seq.t === t) enterSeq(t, true);
         }
       });
       fmSel = ti.sel;
       if (ti.sel >= 0 && ti.sel < 4 && ti.sel !== active) {   /* piste choisie sur le FM-1 */
         releaseHeld(); active = ti.sel;
         if (page > 0) enterPage(ti.sel + 1, true);
+        if (page === -1) enterSeq(ti.sel, true);
       }
       leds(); status();
     } catch (e) { /* FM-1 occupé ou débranché : on réessaiera */ } finally { polling = false; }
@@ -2509,29 +2553,34 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
   }
 
   /* ---------- pages de piste ---------- */
+  const newCtl = (t, id, c, r) => ({ t, id, col: c, row: r, desc: null, val: null, caught: false, last: null, hint: '', reading: false, unused: false });
+  function buildCtl(t) {
+    ctl = {};
+    const map = TRACKMAP(t);
+    for (let c = 0; c < 8; c++) for (let r = 0; r < 4; r++) {
+      const id = map[c][r];
+      if (id != null) ctl[COLS[c][r]] = newCtl(t, id, c, r);
+    }
+  }
   function enterPage(p, quiet) {
+    if (p === -1) { enterSeq(active != null ? active : seq.t, quiet); return; }
     const changed = p !== page;
     page = p;
     ctl = {};
     if (p > 0) {
-      const t = p - 1, map = TRACKMAP();
-      for (let c = 0; c < 8; c++) for (let r = 0; r < 4; r++) {
-        const id = map[c][r];
-        if (id != null) ctl[COLS[c][r]] = { t, id, col: c, row: r, desc: null, val: null, caught: false, last: null, hint: '', reading: false, unused: false };
-      }
+      const t = p - 1;
+      buildCtl(t);
       if (active !== t) setActive(t);
       if (link()) queue(`page ${p}`, () => loadPage(p));
     }
     if (!quiet || changed) show(`— page ${pageName()} —`);
     leds(true); status(); regrid();
   }
-  async function loadPage(p) {                       /* noms et bornes (DESC, gardés par moteur), puis l'état de l'arpégiateur */
-    if (page !== p) return;
-    const t = p - 1, L = link();
-    try { const ti = await window.LAB.trackInfo(L); engines[t] = ti.tracks[t].engine; fmSel = ti.sel; } catch (e) { /* tant pis */ }
+  async function loadDescs(t, list, still) {         /* noms et bornes (DESC, sélection = la piste), gardés par moteur */
+    const L = link();
     await selectOnFM(t);
-    for (const k of Object.values(ctl)) {
-      if (page !== p) return;
+    for (const k of list) {
+      if (!still()) return;
       const key = `${engines[t]}:${k.id}`;
       let d = descCache.get(key);
       if (!d) {
@@ -2542,7 +2591,16 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
       k.unused = !d || !d.label || /^[-—]*$/.test(d.label) || d.max <= d.min;
       regrid();
     }
+  }
+  async function loadPage(p) {                       /* noms et bornes, puis l'état de l'arpégiateur */
+    if (page !== p) return;
+    const t = p - 1, L = link(), kit = isKit(t);
+    try { const ti = await window.LAB.trackInfo(L); engines[t] = ti.tracks[t].engine; fmSel = ti.sel; } catch (e) { /* tant pis */ }
+    if (isKit(t) !== kit) { buildCtl(t); regrid(); }   /* le moteur a changé entre-temps : autre disposition */
+    await loadDescs(t, Object.values(ctl), () => page === p);
+    if (page !== p) return;
     try { arp[t] = await window.LAB.getParam(L, t, P_AMODE); if (arp[t]) arpLast[t] = arp[t]; } catch (e) { /* plus tard */ }
+    try { ahold[t] = await window.LAB.getParam(L, t, P_AHOLD); } catch (e) { /* plus tard */ }
     leds(); status(); regrid();
   }
   function onTrackCtl(k, value) {                   /* potard ou fader d'une page de piste, avec rattrapage */
@@ -2594,12 +2652,222 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     });
   }
 
+  function toggleHold(t) {                         /* maintien de l'arpégiateur : les notes restent après le relâchement */
+    if (!needLink('maintien') || !forward()) return;
+    queue(`hold ${t + 1}`, async () => {
+      const L = link(), cur = await window.LAB.getParam(L, t, P_AHOLD);
+      ahold[t] = await window.LAB.setParam(L, t, P_AHOLD, cur ? 0 : 1);
+      show(`arpégiateur piste ${t + 1} : maintien ${ahold[t] ? 'activé (les notes restent tenues)' : 'désactivé'}`);
+      leds(); regrid();
+    });
+  }
+
+  /* ---------- page SÉQUENCEUR ---------- */
+  const stepAt = (i) => seq.steps[seq.t].get(i) || null;
+  function stepOn(s) {                             /* le pas joue-t-il (une note, ou la frappe de la voie) ? */
+    if (!s || s.time === REST) return false;
+    if (seq.kit) return s.time === NOTE && !!(s.hit & (1 << seq.lane[seq.t]));
+    return s.time === NOTE && s.n > 0;
+  }
+  function stepRec(i) {                            /* voyant REC ARM : accent de la voie (kit) ou pas suivant lié */
+    if (i >= seq.len) return false;
+    if (seq.kit) { const s = stepAt(i); return !!(s && s.acc & (1 << seq.lane[seq.t])); }
+    const n = stepAt(i + 1);
+    return i + 1 < seq.len && !!n && n.time === TIE;
+  }
+  function scaleList() {                           /* notes de la gamme de la piste, de do 2 à do 6 */
+    const m = SCALE_MASK[seq.scale] || 0xFFF, out = [];
+    for (let n = 36; n <= 84; n++) if (m & (1 << (((n - seq.root) % 12 + 12) % 12))) out.push(n);
+    return out;
+  }
+  function seqCell(td, c, r) {
+    const i = seq.win + c, s = stepAt(i);
+    if (i >= seq.len) { td.textContent = '—'; td.className = 'off'; return; }
+    const h = (seq.sc[c] && seq.sc[c][r] && seq.sc[c][r].hint) || '';
+    if (r === 0 && seq.kit) {                      /* réglage du kit : contrôle de page ordinaire */
+      const k = ctl[COLS[c][0]];
+      td.textContent = k ? `${k.desc ? k.desc.label : '…'}${k.val != null ? ' ' + fmtVal(k) : ''}${k.hint ? ' ' + k.hint : ''}` : '—';
+      if (k && k.hint) td.className = 'catch';
+      return;
+    }
+    if (!s) { td.textContent = '…'; td.className = 'off'; return; }
+    if (r === 0) td.textContent = s.n ? noteName(s.notes[0]) : '·';
+    if (r === 1) td.textContent = `${s.chance} %`;
+    if (r === 2) td.textContent = `×${s.ratchet}`;
+    if (r === 3) td.textContent = `vél. ${s.vel || 96}${!seq.kit && s.flags & 1 ? ' acc.' : ''}`;
+    if (h) { td.textContent += ' ' + h; td.className = 'catch'; }
+    else if (!stepOn(s) && !(r === 0 && s.time === TIE)) td.className = 'off';
+  }
+  function enterSeq(t, quiet) {
+    const changed = page !== -1 || t !== seq.t;
+    page = -1; seq.t = t; seq.loaded = false;
+    seq.sc = Array.from({ length: 8 }, () => [0, 1, 2, 3].map(() => ({ caught: false, last: null, hint: '' })));
+    seq.kit = isKit(t);
+    ctl = {};
+    if (seq.kit) for (let c = 0; c < 8; c++) ctl[COLS[c][0]] = newCtl(t, PE0() + c, c, 0);
+    if (active !== t) setActive(t);
+    if (link()) queue('séquenceur', () => loadSeq(t));
+    if (!quiet || changed) show(`— page ${pageName()} —`);
+    leds(true); status(); regrid();
+  }
+  async function loadSeq(t) {                      /* longueur, gamme, puis les 8 pas de la fenêtre */
+    if (page !== -1 || seq.t !== t) return;
+    const L = link(), kit = seq.kit;
+    try { const ti = await window.LAB.trackInfo(L); engines[t] = ti.tracks[t].engine; fmSel = ti.sel; } catch (e) { /* tant pis */ }
+    if (isKit(t) !== kit) { enterSeq(t, true); return; }
+    try { seq.len = await window.LAB.getParam(L, t, P_SLEN); } catch (e) { /* on garde */ }
+    try { seq.root = await window.LAB.getParam(L, t, P_ROOT); seq.scale = await window.LAB.getParam(L, t, P_SCALE); } catch (e) { /* on garde */ }
+    if (seq.win >= seq.len) seq.win = Math.max(0, Math.floor((seq.len - 1) / 8) * 8);
+    await loadWindow(t);
+    if (seq.kit) await loadDescs(t, Object.values(ctl), () => page === -1 && seq.t === t);
+  }
+  async function loadWindow(t) {
+    const L = link(), w = seq.win;
+    for (let c = 0; c < 8 && w + c < seq.len; c++) {
+      if (page !== -1 || seq.t !== t || seq.win !== w) return;
+      try { seq.steps[t].set(w + c, await window.LAB.getStep(L, t, w + c)); } catch (e) { /* pas illisible */ }
+      leds(); regrid();
+    }
+    if (w + 8 < seq.len) { try { seq.steps[t].set(w + 8, await window.LAB.getStep(L, t, w + 8)); } catch (e) { /* voyant du dernier lien */ } }
+    seq.loaded = true;
+    leds(); status(); regrid();
+  }
+  function moveWindow(dir) {
+    const w = seq.win + dir * 8;
+    if (w < 0 || w >= seq.len) { show(`fenêtre : pas d’autres pas de ce côté (longueur ${seq.len})`); return; }
+    seq.win = w;
+    seq.sc.forEach((col) => col.forEach((x) => { x.caught = false; x.last = null; x.hint = ''; }));
+    show(`— page ${pageName()} —`);
+    if (link()) queue('séquenceur fenêtre', () => loadWindow(seq.t));
+    leds(true); status(); regrid();
+  }
+  function writeStep(t, i, s) {                    /* écrit le pas (dernière version seulement) et garde la réponse */
+    seq.steps[t].set(i, s);
+    leds(); regrid();
+    if (!needLink('séquenceur') || !forward()) return;
+    queue(`pas ${t + 1}:${i + 1}`, async () => {
+      const back = await window.LAB.setStep(link(), t, i, seq.steps[t].get(i));
+      seq.steps[t].set(i, back);
+      leds(); regrid();
+    });
+  }
+  function withStep(i, fn) {                       /* modifie un pas connu, ou le lit d'abord */
+    const t = seq.t, s = seq.steps[t].get(i);
+    if (s) { fn({ ...s, notes: s.notes.slice() }); return; }
+    if (!needLink('séquenceur')) return;
+    queue(`lecture pas ${t + 1}:${i + 1}`, async () => {
+      const r = await window.LAB.getStep(link(), t, i);
+      seq.steps[t].set(i, r);
+      fn({ ...r, notes: r.notes.slice() });
+    });
+  }
+  function prevNote(i) {                           /* note du pas précédent qui en a une, sinon do 4 */
+    const m = seq.steps[seq.t];
+    for (let j = i - 1; j >= 0; j--) { const s = m.get(j); if (s && s.n > 0 && s.time !== REST) return s.notes[0]; }
+    return 60;
+  }
+  function seqMute(c) {                            /* MUTE : note (mélodique) ou frappe de la voie (DRUM-X) */
+    const i = seq.win + c, t = seq.t;
+    if (i >= seq.len) return;
+    withStep(i, (s) => {
+      if (seq.kit) {
+        const b = 1 << seq.lane[t];
+        if (s.hit & b && s.time === NOTE) { s.hit &= ~b; s.acc &= ~b; }
+        else { s.hit |= b; s.time = NOTE; }
+        show(`pas ${i + 1} · ${LANES[seq.lane[t]]} ${s.hit & b ? 'posé' : 'retiré'}`);
+      } else if (stepOn(s)) {
+        s.n = 0;
+        show(`pas ${i + 1} · note retirée`);
+      } else {
+        s.n = 1; s.notes[0] = prevNote(i); s.time = NOTE; if (!s.vel) s.vel = 100;
+        show(`pas ${i + 1} · ${noteName(s.notes[0])} posé`);
+      }
+      writeStep(t, i, s);
+    });
+  }
+  function seqRec(c) {                             /* REC ARM : accent de la voie (DRUM-X) ou lien vers le pas suivant */
+    const i = seq.win + c, t = seq.t;
+    if (i >= seq.len) return;
+    if (seq.kit) {
+      withStep(i, (s) => {
+        const b = 1 << seq.lane[t];
+        if (!(s.hit & b)) { show(`pas ${i + 1} : pose d’abord la frappe (MUTE) pour l’accentuer`); return; }
+        s.acc ^= b;
+        show(`pas ${i + 1} · ${LANES[seq.lane[t]]} ${s.acc & b ? 'accentué' : 'sans accent'}`);
+        writeStep(t, i, s);
+      });
+      return;
+    }
+    if (i + 1 >= seq.len) { show(`pas ${i + 1} : dernier pas, rien à lier`); return; }
+    withStep(i + 1, (s) => {
+      if (s.time === TIE) { s.time = NOTE; show(`pas ${i + 1} → ${i + 2} : lien retiré`); }
+      else { s.time = TIE; show(`pas ${i + 1} → ${i + 2} : lié (la note continue)`); }
+      writeStep(t, i + 1, s);
+    });
+  }
+  function seqAccent(c) {                          /* SOLO + REC ARM, piste mélodique : accent du pas */
+    const i = seq.win + c, t = seq.t;
+    if (i >= seq.len) return;
+    withStep(i, (s) => { s.flags ^= 1; show(`pas ${i + 1} · ${s.flags & 1 ? 'accentué' : 'sans accent'}`); writeStep(t, i, s); });
+  }
+  function seqCtl(c, r, value) {                   /* potards et fader d'une colonne de pas, avec rattrapage */
+    const i = seq.win + c, t = seq.t, s = seq.steps[t].get(i);
+    if (i >= seq.len) return;
+    if (r === 0 && seq.kit) { const k = ctl[COLS[c][0]]; if (k) onTrackCtl(k, value); return; }
+    if (!s) return;
+    const st = seq.sc[c][r];
+    let pos, tol = 2, apply;
+    if (r === 0) {                                 /* hauteur dans la gamme */
+      const L = scaleList(), cur = s.n ? s.notes[0] : prevNote(i);
+      let k = 0; for (let j = 0; j < L.length; j++) if (Math.abs(L[j] - cur) < Math.abs(L[k] - cur)) k = j;
+      pos = (k * 127) / (L.length - 1); tol = Math.max(2, 64 / (L.length - 1));
+      apply = (x) => { const n = L[Math.round((value * (L.length - 1)) / 127)]; if (x.n && x.notes[0] === n) return false; x.notes[0] = n; if (!x.n) { x.n = 1; x.time = NOTE; if (!x.vel) x.vel = 100; } return true; };
+    } else if (r === 1) {
+      pos = (s.chance * 127) / 100;
+      apply = (x) => { const v = Math.round((value * 100) / 127); if (x.chance === v) return false; x.chance = v; return true; };
+    } else if (r === 2) {
+      pos = ((s.ratchet - 1) * 127) / 3; tol = 21;
+      apply = (x) => { const v = 1 + Math.round((value * 3) / 127); if (x.ratchet === v) return false; x.ratchet = v; return true; };
+    } else {
+      pos = s.vel || 96;
+      apply = (x) => { const v = Math.max(1, value); if (x.vel === v) return false; x.vel = v; return true; };
+    }
+    if (!st.caught) {
+      const crossed = st.last != null && (st.last - pos) * (value - pos) <= 0;
+      st.last = value;
+      if (Math.abs(value - pos) > tol && !crossed) { const h = value < pos ? '↑' : '↓'; if (st.hint !== h) { st.hint = h; regrid(); } return; }
+      st.caught = true; st.hint = '';
+    }
+    const x = { ...s, notes: s.notes.slice() };
+    if (apply(x)) writeStep(t, i, x);
+  }
+  function seqTrack(t) {                           /* SOLO + MUTE 1-4 */
+    seq.win = 0;
+    enterSeq(t);
+  }
+  function seqLane(l) {                            /* SOLO + REC ARM 1-8, piste DRUM-X */
+    seq.lane[seq.t] = l;
+    seq.sc.forEach((col) => col.forEach((x) => { x.caught = false; x.last = null; x.hint = ''; }));
+    show(`— page ${pageName()} —`);
+    leds(true); status(); regrid();
+  }
+
   /* ---------- traduction du MIDI Mix ---------- */
   function fromMix(d, name) {
     const st = d[0] & 0xF0;
     if ((d[0] & 0x0F) !== 0) { show(`${name} · can. ${(d[0] & 0x0F) + 1} · ${describe(d)} · ignoré (le MIDI Mix doit être sur le canal 1)`); return; }
+    if ((st === 0x90 || st === 0x80) && d[1] === 27) {        /* SOLO enfoncé / relâché */
+      soloHeld = st === 0x90 && d[2] > 0;
+      if (page === -1) leds();
+      return;
+    }
     if (st === 0xB0) {
       if (d[1] === MASTER) { onMaster(d[2]); return; }
+      if (page === -1) {
+        const c = COLS.findIndex((col) => col.includes(d[1]));
+        if (c >= 0) seqCtl(c, COLS[c].indexOf(d[1]), d[2]); else show(`${name} · ${describe(d)} · libre sur cette page`);
+        return;
+      }
       if (page > 0) {
         const k = ctl[d[1]];
         if (k) onTrackCtl(k, d[2]); else show(`${name} · ${describe(d)} · libre sur cette page`);
@@ -2619,14 +2887,24 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     }
     if (st === 0x90 && d[2]) {
       if (d[1] === 25 || d[1] === 26) {
-        const p = Math.max(0, Math.min(4, page + (d[1] === 26 ? 1 : -1)));
-        if (p === page) show(`BANK : déjà sur la ${page === 0 ? 'première' : 'dernière'} page`);
+        if (page === -1 && soloHeld) { moveWindow(d[1] === 26 ? 1 : -1); return; }   /* SOLO + BANK : fenêtre de pas */
+        const p = Math.max(-1, Math.min(4, page + (d[1] === 26 ? 1 : -1)));
+        if (p === page) show(`BANK : déjà sur la ${page === -1 ? 'première' : 'dernière'} page`);
         else enterPage(p);
         return;
       }
-      if (d[1] === 27) return;                       /* SOLO seul : touche de bascule */
+      if (page === -1) {
+        const si = SOLO_N.indexOf(d[1]), mi = MUTE_N.indexOf(d[1]), ri = REC_N.indexOf(d[1]);
+        if (si >= 0) { seqTrack(si); return; }                  /* SOLO + MUTE 1-4 : piste */
+        if (ri >= 0 && soloHeld) { if (seq.kit) seqLane(ri); else seqAccent(ri); return; }
+        if (mi >= 0) { seqMute(mi); return; }
+        if (ri >= 0) { seqRec(ri); return; }
+        show(`${name} · ${describe(d)} · libre sur cette page`);
+        return;
+      }
       if (page > 0) {
         if (d[1] === MUTE_N[6]) { toggleArp(page - 1); return; }
+        if (d[1] === REC_N[6]) { toggleHold(page - 1); return; }
         show(`${name} · ${describe(d)} · libre sur cette page`);
         return;
       }
@@ -2722,7 +3000,8 @@ pre.rlmon{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace
     if (access) access.removeEventListener('statechange', onState);
     clearTimeout(timer);
     access = null; out = null; mixOut = null; mute.fill(null); active = null; fmSel = null; page = 0; ctl = {};
-    arp.fill(null); engines.fill(null);
+    arp.fill(null); ahold.fill(null); engines.fill(null); soloHeld = false;
+    seq.steps.forEach((m) => m.clear()); seq.win = 0; seq.loaded = false;
     Object.assign(tempo, { center: null, cur: null, caught: false, last: null });
     for (const id of ['rlfwd', 'rlmix', 'rlkbd']) $(id).disabled = true;
     show('— relais arrêté —');
